@@ -3,8 +3,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Casa360 · Finanças pessoais</title>
-<link rel="stylesheet" href="/style.css?v=contatos3">
-<script type="module" src="/app.js?v=contatos3"></script>
+<link rel="stylesheet" href="/style.css?v=relatorio1">
+<script type="module" src="/app.js?v=relatorio1"></script>
 <header><div class="brand"><span class="icon-label" data-icon="home">Casa<span>360</span></span></div><span id="identity"></span><button id="logout" hidden><span class="icon-label" data-icon="logout">Sair</span></button></header>
 <main>
   <p id="access-status" role="status" aria-live="polite"></p>
@@ -129,7 +129,7 @@
         <button id="delete-category" type="button" class="secondary" hidden><span class="icon-label" data-icon="trash">Excluir categoria</span></button>
       </details>
     </dialog>
-    <section class="panel editor" data-view="history" hidden><h2><span class="icon-label" data-icon="backup">Relatórios e backup</span></h2><div class="actions"><button id="print"><span class="icon-label" data-icon="printer">Imprimir / salvar PDF</span></button><button id="backup" class="secondary"><span class="icon-label" data-icon="download">Baixar backup JSON</span></button><label><span class="icon-label" data-icon="upload">Restaurar backup JSON</span><input type="file" id="restore" accept=".json,application/json"></label></div></section>
+    <section class="panel editor" data-view="history" hidden><h2><span class="icon-label" data-icon="backup">Relatórios e backup</span></h2><div class="actions"><a id="print" class="pdf-link" href="/.netlify/functions/api?action=report"><span class="icon-label" data-icon="printer">Imprimir / salvar PDF</span></a><button id="backup" class="secondary"><span class="icon-label" data-icon="download">Baixar backup JSON</span></button><label><span class="icon-label" data-icon="upload">Restaurar backup JSON</span><input type="file" id="restore" accept=".json,application/json"></label></div></section>
   </div>
 </main>
 </html>

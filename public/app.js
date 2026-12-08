@@ -1,4 +1,4 @@
-import {addMonths, categoryIcons, excludeOccurrence, kinds, occurrences, shortcutLayout, today, upcomingExpenses, validate} from './model.js'
+import {categoryIcons, excludeOccurrence, kinds, monthlyOccurrences, monthlyProjection, occurrences, shortcutLayout, today, totals, upcomingExpenses, validate} from './model.js?v=relatorio1'
 
 const byId = id => document.getElementById(id)
 const entry = byId('entry')
@@ -421,23 +421,18 @@ function edit(item) {
   entry.elements.name.focus()
 }
 
-const total = rows => rows.reduce((s,r) => r.entry.kind === 'Receita' ?
-  {...s, income:s.income + r.amount} : {...s, expenses:s.expenses + r.amount}, {income:0,expenses:0})
-
 const toggleBalance = byId('toggle-balance')
 toggleBalance.onclick = () => {
   amountsHidden = !amountsHidden
   render()
 }
 
-function renderBalance(income, expenses, rows) {
+function renderBalance({income, expenses, realized}) {
   const display = amount => amountsHidden ? '••••••' : brl(amount)
   byId('balance-value').textContent = display(income - expenses)
   toggleBalance.setAttribute('aria-pressed', String(amountsHidden))
   toggleBalance.setAttribute('aria-label', amountsHidden ? 'Mostrar valores' : 'Ocultar valores')
   toggleBalance.firstElementChild.replaceChildren(icon(amountsHidden ? 'eye-off' : 'eye'))
-  const realized = rows.filter(row => row.paid)
-    .reduce((sum,row) => sum + (row.entry.kind === 'Receita' ? row.amount : -row.amount),0)
   const amounts = [
     ['Receitas',income,'income','income-metric'],
     ['Despesas',expenses,'expense','expense-metric'],
@@ -462,11 +457,9 @@ function render() {
   const quickSelected = entry.elements.category.value === 'quick-default'
   selectOptions(entry.elements.category,categories,'Sem categoria')
   if (pendingCategory) entry.elements.category.add(new Option(pendingCategory,'quick-default',false,quickSelected))
-  const start = month.value + '-01'
-  const end = addMonths(start,1)
-  const rows = occurrences(entries,start,end).filter(row => row.date < end)
-  const {income,expenses} = total(rows)
-  renderBalance(income, expenses, rows)
+  const rows = monthlyOccurrences(entries,month.value)
+  renderBalance(totals(rows))
+  byId('print').href = '/.netlify/functions/api?action=report&month=' + encodeURIComponent(month.value)
   renderTiles(categories)
   renderUpcoming()
   const table = byId('entries')
@@ -495,12 +488,8 @@ function render() {
   }
   const forecast = byId('forecast')
   forecast.replaceChildren()
-  const projection = occurrences(entries,start,addMonths(start,12))
-  let cumulative = 0
-  for (let i=0;i<12;i+=1) {
-    const key = addMonths(start,i).slice(0,7)
-    const {income,expenses} = total(projection.filter(r=>r.date.startsWith(key)))
-    cumulative += income-expenses
+  for (const period of monthlyProjection(entries,month.value)) {
+    const {month:key,income,expenses,cumulative} = period
     appendRow(forecast,dateBR(key),brl(income),brl(expenses),brl(income-expenses),brl(cumulative))
   }
   const all = byId('allEntries')
@@ -657,7 +646,6 @@ cardForm.onsubmit = event => {
     cardForm.elements.id.value = ''
   })
 }
-byId('print').onclick = ()=>window.print()
 byId('backup').onclick = ()=>{
   const url = URL.createObjectURL(new Blob([JSON.stringify({app:'Casa360',version:1,data:state.data},null,2)],{type:'application/json'}))
   const link = document.createElement('a')

@@ -186,3 +186,11 @@ th,td{border-color:#383f3b}
 #registration-contacts h3 { font-size: 1rem; margin: 0 0 .5rem; }
 #registration-contacts td { overflow-wrap: anywhere; }
 #registration-pages { margin-top: .7rem; }
+
+.pdf-link {
+  display: inline-flex; align-items: center; min-height: 44px; padding: .55rem .7rem;
+  border: 1px solid transparent; border-radius: 8px; color: white; background: var(--green);
+  text-decoration: none; font-weight: 650;
+}
+.pdf-link .icon { color: #dcf4d5; }
+.pdf-link:focus-visible { outline: 3px solid #518453; outline-offset: 2px; }

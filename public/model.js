@@ -87,3 +87,34 @@ export function upcomingExpenses(entries, from, days = 3) {
   return occurrences(entries,from,end.toISOString().slice(0,10))
     .filter(row => !row.paid && row.entry.kind !== 'Receita')
 }
+
+export function monthlyOccurrences(entries, month) {
+  const start = month + '-01'
+  const nextMonth = addMonths(start, 1)
+  return occurrences(entries, start, nextMonth).filter(row => row.date < nextMonth)
+}
+
+export function totals(rows) {
+  let income = 0
+  let expenses = 0
+  let realized = 0
+  for (const row of rows) {
+    const isIncome = row.entry.kind === 'Receita'
+    if (isIncome) income += row.amount
+    else expenses += row.amount
+    if (row.paid) realized += isIncome ? row.amount : -row.amount
+  }
+  return {income, expenses, realized}
+}
+
+export function monthlyProjection(entries, month) {
+  const start = month + '-01'
+  const rows = occurrences(entries, start, addMonths(start, 12))
+  let cumulative = 0
+  return Array.from({length:12}, (_,index) => {
+    const key = addMonths(start, index).slice(0,7)
+    const {income,expenses} = totals(rows.filter(row => row.date.startsWith(key)))
+    cumulative += income - expenses
+    return {month:key, income, expenses, cumulative}
+  })
+}

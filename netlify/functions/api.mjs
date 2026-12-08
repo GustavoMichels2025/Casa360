@@ -2,6 +2,7 @@ import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
 import { neon } from '@neondatabase/serverless'
 import { validate } from '../../public/model.js'
+import { financialReport } from '../lib/financial-report.mjs'
 
 const derive = promisify(scrypt)
 const digest = value => createHash('sha256').update(value).digest('hex')
@@ -13,8 +14,9 @@ const json = (value, status = 200, headers = {}) => Response.json(value, {
 export default async function handler(request, context) {
   try {
     const method = request.method
-    const action = new URL(request.url).searchParams.get('action')
-    if (method !== 'GET' && request.headers.get('origin') !== new URL(request.url).origin)
+    const {origin,searchParams} = new URL(request.url)
+    const action = searchParams.get('action')
+    if (method !== 'GET' && request.headers.get('origin') !== origin)
       return json({ error: 'Origem inválida.' }, 403)
     if (!['GET', 'POST', 'PUT'].includes(method)) return json({}, 405)
 
@@ -71,7 +73,8 @@ export default async function handler(request, context) {
       return json({}, 200, { 'Set-Cookie': `__Host-casa360=; Max-Age=0; ${cookie}` })
     }
     const summaryRequest = action === 'registration-summary' && method === 'GET'
-    if (!summaryRequest && (action !== 'ledger' || !['GET', 'PUT'].includes(method))) return json({}, 404)
+    const reportRequest = action === 'report' && method === 'GET'
+    if (!summaryRequest && !reportRequest && (action !== 'ledger' || !['GET', 'PUT'].includes(method))) return json({}, 404)
     if (!token) return json({}, 401)
     const [session] = await sql`SELECT s.user_id AS owner, a.email,
         EXISTS (SELECT 1 FROM casa360.indicator_admins ia WHERE ia.account_id = s.user_id) AS can_view_registrations
@@ -87,7 +90,7 @@ export default async function handler(request, context) {
         count(*) FILTER (WHERE created_at >= (day::timestamp AT TIME ZONE 'America/Sao_Paulo'))::int AS today,
         count(*) FILTER (WHERE created_at >= ((day - 6)::timestamp AT TIME ZONE 'America/Sao_Paulo'))::int AS week
       FROM casa360.accounts CROSS JOIN local_day`
-      const page = Number(new URL(request.url).searchParams.get('page') ?? 1)
+      const page = Number(searchParams.get('page') ?? 1)
       const pageSize = 50
       if (!Number.isSafeInteger(page) || page < 1 || page > Math.max(1,Math.ceil(summary.total / pageSize)))
         return json({ error: 'Página de cadastros inválida.' }, 400)
@@ -97,6 +100,21 @@ export default async function handler(request, context) {
       return json({ ...summary, contacts, page, pageSize })
     }
     const setOwner = sql`SELECT set_config('casa360.owner', ${session.owner}, true)`
+    if (reportRequest) {
+      const month = searchParams.get('month') ?? ''
+      if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month)) return json({error:'Selecione um mês válido.'}, 400)
+      const [, [ledger]] = await sql.transaction([
+        setOwner,
+        sql`SELECT data FROM casa360.ledger WHERE owner=${session.owner}`
+      ])
+      const pdf = await financialReport(ledger?.data ?? {entries:[],cards:[],categories:[]}, month)
+      return new Response(pdf, {headers:{
+        'Content-Type':'application/pdf',
+        'Content-Disposition':`inline; filename="Casa360-${month}.pdf"`,
+        'Cache-Control':'private, no-store',
+        'X-Content-Type-Options':'nosniff'
+      }})
+    }
     if (method === 'GET') {
       const [, , [ledger]] = await sql.transaction([
         setOwner,

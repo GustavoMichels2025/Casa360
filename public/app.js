@@ -528,14 +528,13 @@ function render() {
   if (pendingCategory) entry.elements.category.add(new Option(pendingCategory,'quick-default',false,quickSelected))
   const rows = monthlyOccurrences(entries,month.value)
   renderBalance(totals(rows))
-  const reportLink = '/.netlify/functions/api?action=report&month=' + encodeURIComponent(month.value)
-  byId('print').href = reportLink
-  byId('print-year').href = reportLink + '&scope=year'
+  if (!byId('report-month').value) byId('report-month').value = month.value
   renderTiles(categories)
   renderUpcoming()
   const sortedCategories = [...categories].sort((a,b) => a.name.localeCompare(b.name,'pt-BR'))
-  selectOptions(byId('history-category'),[...sortedCategories,{id:'uncategorized',name:'Sem categoria'}],
-    'Todas as categorias')
+  const categoryChoices = [...sortedCategories,{id:'uncategorized',name:'Sem categoria'}]
+  selectOptions(byId('history-category'),categoryChoices,'Todas as categorias')
+  selectOptions(byId('report-category'),categoryChoices,'Todas as categorias')
   renderMonthlyEntries(rows,categories,cards)
   const forecast = byId('forecast')
   forecast.replaceChildren()
@@ -731,3 +730,16 @@ run(async ()=>{
     if (error.status!==401) throw error
   }
 }).then(refreshVisibleRegistrations)
+
+month.addEventListener('change', () => {
+  if (month.validity.valid && month.value) byId('report-month').value = month.value
+})
+
+byId('report-options').addEventListener('submit', event => {
+  const details = byId('report-details')
+  if (details.checked || byId('report-projection').checked) return
+  event.preventDefault()
+  details.setCustomValidity('Selecione lançamentos, projeção ou ambos.')
+  details.reportValidity()
+  details.setCustomValidity('')
+})

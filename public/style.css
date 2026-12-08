@@ -230,3 +230,6 @@ th,td{border-color:#383f3b}
 .history-controls .history-check { display: flex; align-items: center; gap: .4rem; min-height: 44px; }
 .history-check input { width: 1.1rem; height: 1.1rem; accent-color: #77d6a5; }
 @media print { .history-controls { display: none; } }
+
+#report-options .history-check { display: flex; align-items: center; gap: .45rem; }
+.report-backup { margin-top: 1rem; }

@@ -19,9 +19,13 @@ const pageWidth = 595.28
 const pageHeight = 841.89
 const contentWidth = pageWidth - 2 * margin
 
-export async function financialReport(data, month, {annual = false} = {}) {
+export async function financialReport(data, month, {annual = false, details = true, projection = !annual, category = ''} = {}) {
   const year = month.slice(0,4)
-  const reportPeriod = annual ? year : monthLabel(month)
+  const reportPeriod = annual && details ? year : monthLabel(month)
+  const categoryNames = new Map(data.categories.map(item => [item.id,item.name]))
+  const entries = category === 'uncategorized' ? data.entries.filter(entry => !categoryNames.has(entry.category)) :
+    category ? data.entries.filter(entry => entry.category === category) : data.entries
+  const categoryLabel = category === 'uncategorized' ? 'Sem categoria' : categoryNames.get(category)
   const pdf = await PDFDocument.create()
   pdf.setTitle('Casa360 - Relatório financeiro ' + reportPeriod)
   pdf.setCreator('Casa360')
@@ -44,6 +48,10 @@ export async function financialReport(data, month, {annual = false} = {}) {
     draw('Casa360',margin,pageHeight - 39,{size:22,font:bold,color:white})
     draw('Relatório financeiro  ·  ' + reportPeriod,margin,pageHeight - 62,{size:11,color:white})
     y = pageHeight - 109
+    if (categoryLabel) {
+      draw('Categoria: ' + categoryLabel,margin,y,{size:11,font:bold})
+      y -= 24
+    }
   }
 
   const wrapped = new Map()
@@ -117,56 +125,59 @@ export async function financialReport(data, month, {annual = false} = {}) {
   }
 
   newPage()
-  const months = annual ? Array.from({length:12},(_,index) => year + '-' + String(index+1).padStart(2,'0')) : [month]
-  const rows = annual ? occurrences(data.entries,year + '-01-01',year + '-12-31') : monthlyOccurrences(data.entries,month)
-  const monthsWithRows = new Map(months.map(key => [key,[]]))
-  for (const row of rows) monthsWithRows.get(row.date.slice(0,7)).push(row)
-  const {income,expenses,realized} = totals(rows)
-  const metrics = [['Receitas',income],['Despesas',expenses],['Saldo previsto',income-expenses],['Resultado realizado',realized]]
-  const metricWidth = contentWidth / metrics.length
-  metrics.forEach(([title,value],i) => {
-    const x = margin + metricWidth*i
-    page.drawRectangle({x,y:y-42,width:metricWidth-7,height:50,color:tint})
-    draw(title,x+7,y-8,{size:9,color:muted})
-    draw(brl(value),x+7,y-28,{size:11,font:bold})
-  })
-  y -= 66
+  if (details) {
+    const months = annual ? Array.from({length:12},(_,index) => year + '-' + String(index+1).padStart(2,'0')) : [month]
+    const rows = annual ? occurrences(entries,year + '-01-01',year + '-12-31') : monthlyOccurrences(entries,month)
+    const monthsWithRows = new Map(months.map(key => [key,[]]))
+    for (const row of rows) monthsWithRows.get(row.date.slice(0,7)).push(row)
+    const {income,expenses,realized} = totals(rows)
+    const metrics = [['Receitas',income],['Despesas',expenses],['Saldo previsto',income-expenses],['Resultado realizado',realized]]
+    const metricWidth = contentWidth / metrics.length
+    metrics.forEach(([title,value],i) => {
+      const x = margin + metricWidth*i
+      page.drawRectangle({x,y:y-42,width:metricWidth-7,height:50,color:tint})
+      draw(title,x+7,y-8,{size:9,color:muted})
+      draw(brl(value),x+7,y-28,{size:11,font:bold})
+    })
+    y -= 66
 
-  const cards = new Map(data.cards.map(item => [item.id,item.name]))
-  const entryColumns = [
-    {label:'Vencimento',width:74},{label:'Descrição',width:contentWidth - 234},
-    {label:'Valor',width:93,right:true},{label:'Situação',width:67}
-  ]
-  for (const [key,monthRows] of monthsWithRows) {
-    const label = monthLabel(key)
-    if (y < margin + (monthRows.length ? 137 : 52)) newPage()
-    draw(label,margin,y,{size:18,font:bold})
-    y -= 31
-    if (!monthRows.length) {
-      draw('Nenhum lançamento neste mês.',margin,y,{color:muted})
-      y -= 34
-      continue
+    const cards = new Map(data.cards.map(item => [item.id,item.name]))
+    const entryColumns = [
+      {label:'Vencimento',width:74},{label:'Descrição',width:contentWidth - 234},
+      {label:'Valor',width:93,right:true},{label:'Situação',width:67}
+    ]
+    for (const [key,monthRows] of monthsWithRows) {
+      const label = monthLabel(key)
+      if (y < margin + (monthRows.length ? 137 : 52)) newPage()
+      draw(label,margin,y,{size:18,font:bold})
+      y -= 31
+      if (!monthRows.length) {
+        draw('Nenhum lançamento neste mês.',margin,y,{color:muted})
+        y -= 34
+        continue
+      }
+
+      for (const {name,rows:items} of groupOccurrencesByCategory(monthRows,data.categories)) {
+        const entryRows = items.map(({entry,date,part,amount,paid}) => [
+          dateBR(date),
+          [entry.name,entry.kind,cards.get(entry.card),
+            entry.parts > 1 ? (part+1) + '/' + entry.parts : ''].filter(Boolean).join(' · '),
+          brl(amount),paid ? 'Realizado' : 'Pendente'
+        ])
+        const {income,expenses} = totals(items)
+        const subtotal = [
+          income ? 'Receitas: ' + brl(income) : '',
+          expenses ? 'Despesas: ' + brl(expenses) : ''
+        ].filter(Boolean).join(' · ')
+        entryRows.push(['Subtotal',subtotal,'',''])
+        table(name,entryColumns,entryRows,label)
+      }
     }
 
-    for (const {name,rows:items} of groupOccurrencesByCategory(monthRows,data.categories)) {
-      const entryRows = items.map(({entry,date,part,amount,paid}) => [
-        dateBR(date),
-        [entry.name,entry.kind,cards.get(entry.card),
-          entry.parts > 1 ? (part+1) + '/' + entry.parts : ''].filter(Boolean).join(' · '),
-        brl(amount),paid ? 'Realizado' : 'Pendente'
-      ])
-      const {income,expenses} = totals(items)
-      const subtotal = [
-        income ? 'Receitas: ' + brl(income) : '',
-        expenses ? 'Despesas: ' + brl(expenses) : ''
-      ].filter(Boolean).join(' · ')
-      entryRows.push(['Subtotal',subtotal,'',''])
-      table(name,entryColumns,entryRows,label)
-    }
   }
 
-  if (!annual) {
-    const projected = monthlyProjection(data.entries,month).map(period => [
+  if (projection) {
+    const projected = monthlyProjection(entries,month).map(period => [
       dateBR(period.month),brl(period.income),brl(period.expenses),
       brl(period.income-period.expenses),brl(period.cumulative)
     ])

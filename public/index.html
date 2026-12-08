@@ -3,8 +3,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Casa360 · Finanças pessoais</title>
-<link rel="stylesheet" href="/style.css">
-<script type="module" src="/app.js"></script>
+<link rel="stylesheet" href="/style.css?v=contatos2">
+<script type="module" src="/app.js?v=contatos2"></script>
 <header><div class="brand"><span class="icon-label" data-icon="home">Casa<span>360</span></span></div><span id="identity"></span><button id="logout" hidden><span class="icon-label" data-icon="logout">Sair</span></button></header>
 <main>
   <p id="access-status" role="status" aria-live="polite"></p>
@@ -46,9 +46,10 @@
         <div><dt>Últimos 7 dias</dt><dd id="registrations-week"></dd></div>
       </dl>
       <p id="registrations-updated" class="registrations-updated" role="status"></p>
-      <div id="registration-contacts" hidden>
+      <div id="registration-contacts">
         <h3>Contatos cadastrados</h3>
-        <div class="scroll">
+        <p id="registration-loading" role="status" hidden>Carregando contatos…</p>
+        <div id="registration-contact-table" class="scroll" hidden>
           <table aria-label="Contatos cadastrados">
             <thead><tr><th scope="col">Nome</th><th scope="col">E-mail</th><th scope="col">Cadastro</th></tr></thead>
             <tbody id="registration-contact-rows"></tbody>

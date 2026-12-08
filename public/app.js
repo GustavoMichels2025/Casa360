@@ -84,20 +84,23 @@ function refreshRegistrations(page = 1) {
   if (!state?.canViewRegistrations) return
   run(async () => {
     const button = byId('refresh-registrations')
+    const loading = byId('registration-loading')
     button.disabled = true
+    loading.hidden = false
     try {
       const summary = await api('registration-summary&page=' + page)
       for (const key of ['total','today','week']) {
         byId('registrations-' + key).textContent = registrationNumber.format(summary[key])
       }
       byId('registration-metrics').hidden = false
+      if (!Array.isArray(summary.contacts)) throw new Error('A lista de contatos está indisponível. Toque em Atualizar para tentar novamente.')
       const rows = byId('registration-contact-rows')
       rows.replaceChildren()
       for (const contact of summary.contacts) {
         appendRow(rows,contact.name || 'Não informado',contact.email,registrationDate.format(new Date(contact.created_at)))
       }
       byId('registration-contact-empty').hidden = summary.contacts.length > 0
-      byId('registration-contacts').hidden = false
+      byId('registration-contact-table').hidden = summary.contacts.length === 0
       registrationPage = summary.page
       const pageCount = Math.max(1,Math.ceil(summary.total / summary.pageSize))
       byId('registration-page').textContent = registrationPage + ' de ' + pageCount
@@ -106,10 +109,16 @@ function refreshRegistrations(page = 1) {
       byId('registration-next').disabled = registrationPage === pageCount
       byId('registrations-updated').textContent = 'Atualizado em ' + registrationDate.format(new Date())
     } finally {
+      loading.hidden = true
       button.disabled = false
     }
   })
 }
+
+function refreshVisibleRegistrations() {
+  if (state?.canViewRegistrations && !byId('registrations-panel').hidden) refreshRegistrations()
+}
+
 byId('refresh-registrations').onclick = () => refreshRegistrations()
 byId('registration-previous').onclick = () => refreshRegistrations(registrationPage - 1)
 byId('registration-next').onclick = () => refreshRegistrations(registrationPage + 1)
@@ -313,7 +322,9 @@ function showAccess() {
   state = undefined
   byId('registrations-nav').hidden = true
   byId('registration-metrics').hidden = true
-  byId('registration-contacts').hidden = true
+  byId('registration-contact-table').hidden = true
+  byId('registration-contact-empty').hidden = true
+  byId('registration-pages').hidden = true
   byId('registration-contact-rows').replaceChildren()
   registrationPage = 1
   byId('registrations-updated').textContent = ''
@@ -335,7 +346,8 @@ async function openWorkspace() {
   byId('logout').hidden = false
   amountsHidden = false
   resetEntry()
-  showView('home')
+  const wantsRegistrations = new URLSearchParams(window.location.search).get('painel') === 'cadastros'
+  showView(wantsRegistrations && state.canViewRegistrations ? 'registrations' : 'home')
   render()
 }
 
@@ -562,7 +574,7 @@ authForm.onsubmit = event => {
     authForm.reset()
     setRegistrationMode(false)
     await openWorkspace()
-  })
+  }).then(refreshVisibleRegistrations)
 }
 byId('logout').onclick = ()=>run(async ()=>{await api('logout','POST'); showAccess()})
 entry.onsubmit = event => {
@@ -689,4 +701,4 @@ run(async ()=>{
     showAccess()
     if (error.status!==401) throw error
   }
-})
+}).then(refreshVisibleRegistrations)

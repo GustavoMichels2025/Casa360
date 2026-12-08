@@ -38,7 +38,6 @@ let paymentChosen = false
 let dueDate
 let shortcutDraft
 let registrationPage = 1
-let registering = false
 const tilePresets = [
   ['Moradia','home','amber','Despesa'],
   ['Cartão de crédito','card','violet','Cartão'],
@@ -97,7 +96,7 @@ function refreshRegistrations(page = 1) {
       const rows = byId('registration-contact-rows')
       rows.replaceChildren()
       for (const contact of summary.contacts) {
-        appendRow(rows,contact.name || 'Não informado',contact.email,registrationDate.format(new Date(contact.created_at)))
+        appendRow(rows,contact.email,registrationDate.format(new Date(contact.created_at)))
       }
       byId('registration-contact-empty').hidden = summary.contacts.length > 0
       byId('registration-contact-table').hidden = summary.contacts.length === 0
@@ -552,27 +551,11 @@ month.value = today().slice(0,7)
 month.onchange = () => { if (month.validity.valid && month.value) render() }
 resetEntry()
 const authForm = byId('auth')
-function setRegistrationMode(enabled) {
-  registering = enabled
-  byId('signup-name').hidden = !enabled
-  authForm.elements.name.disabled = !enabled
-  authForm.elements.password.autocomplete = enabled ? 'new-password' : 'current-password'
-  byId('auth-submit-label').textContent = enabled ? 'Criar conta' : 'Entrar'
-  byId('auth-mode-label').textContent = enabled ? 'Voltar para entrar' : 'Criar conta'
-}
-byId('auth-mode').onclick = () => {
-  if (busy) return
-  setRegistrationMode(!registering)
-  byId('access-status').textContent = ''
-  const field = registering ? authForm.elements.name : authForm.elements.email
-  field.focus()
-}
 authForm.onsubmit = event => {
   event.preventDefault()
   run(async ()=>{
-    await api(registering ? 'register' : 'login','POST',Object.fromEntries(new FormData(authForm)))
+    await api(event.submitter?.value || 'login','POST',Object.fromEntries(new FormData(authForm)))
     authForm.reset()
-    setRegistrationMode(false)
     await openWorkspace()
   }).then(refreshVisibleRegistrations)
 }

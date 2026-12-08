@@ -3,19 +3,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Casa360 · Finanças pessoais</title>
-<link rel="stylesheet" href="/style.css?v=contatos2">
-<script type="module" src="/app.js?v=contatos2"></script>
+<link rel="stylesheet" href="/style.css?v=contatos3">
+<script type="module" src="/app.js?v=contatos3"></script>
 <header><div class="brand"><span class="icon-label" data-icon="home">Casa<span>360</span></span></div><span id="identity"></span><button id="logout" hidden><span class="icon-label" data-icon="logout">Sair</span></button></header>
 <main>
   <p id="access-status" role="status" aria-live="polite"></p>
   <section id="access" class="panel auth" hidden>
     <h1>Suas finanças em dia</h1>
     <form id="auth">
-      <label id="signup-name" hidden>Nome (opcional)<input name="name" autocomplete="name" maxlength="100" disabled></label>
       <label>E-mail<input type="email" name="email" autocomplete="username" maxlength="254" required></label>
       <label>Senha<input type="password" name="password" autocomplete="current-password" minlength="12" maxlength="128" required></label>
-      <button id="auth-submit" type="submit"><span class="icon-label" data-icon="login"><span id="auth-submit-label">Entrar</span></span></button>
-      <button id="auth-mode" type="button" class="secondary"><span class="icon-label" data-icon="plus"><span id="auth-mode-label">Criar conta</span></span></button>
+      <button type="submit" value="login"><span class="icon-label" data-icon="login">Entrar</span></button>
+      <button type="submit" value="register" class="secondary"><span class="icon-label" data-icon="plus">Criar conta</span></button>
     </form>
   </section>
   <div id="workspace" hidden>
@@ -51,7 +50,7 @@
         <p id="registration-loading" role="status" hidden>Carregando contatos…</p>
         <div id="registration-contact-table" class="scroll" hidden>
           <table aria-label="Contatos cadastrados">
-            <thead><tr><th scope="col">Nome</th><th scope="col">E-mail</th><th scope="col">Cadastro</th></tr></thead>
+            <thead><tr><th scope="col">E-mail</th><th scope="col">Data e hora do cadastro</th></tr></thead>
             <tbody id="registration-contact-rows"></tbody>
           </table>
         </div>

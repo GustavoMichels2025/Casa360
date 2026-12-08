@@ -1,0 +1,48 @@
+export const kinds = ['Receita', 'Despesa', 'Cartão', 'Empréstimo', 'Recorrente']
+export const today = () => new Intl.DateTimeFormat('sv-SE', {timeZone:'America/Sao_Paulo'}).format(new Date())
+const validText = (value, limit) => typeof value === 'string' && value.trim().length > 0 && value.length <= limit
+const date = value => typeof value === 'string' && /^20\d\d-\d\d-\d\d$/.test(value) &&
+  Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value
+const integer = (value, min, max) => Number.isInteger(value) && value >= min && value <= max
+const id = value => typeof value === 'string' && /^[0-9a-f-]{36}$/.test(value)
+const unique = rows => new Set(rows.map(row => row.id)).size === rows.length
+export function validate(data) {
+  if (!data || !Array.isArray(data.entries) || !Array.isArray(data.cards) ||
+      !Array.isArray(data.categories) || data.entries.length > 1000 ||
+      data.cards.length > 100 || data.categories.length > 100) return false
+  if (!data.cards.every(c => c && id(c.id) && validText(c.name, 60) && integer(c.limit, 0, 1000000000))) return false
+  if (!data.categories.every(c => c && id(c.id) && validText(c.name, 60))) return false
+  const cards = new Set(data.cards.map(c => c.id))
+  const categories = new Set(data.categories.map(c => c.id))
+  return unique(data.cards) && unique(data.categories) && data.entries.every(e =>
+    e && id(e.id) && validText(e.name, 120) && kinds.includes(e.kind) && date(e.date) &&
+    integer(e.amount, 1, 1000000000) && integer(e.parts, 1, 360) &&
+    (!e.category || categories.has(e.category)) &&
+    (e.kind === 'Cartão' ? cards.has(e.card) : e.card === '') &&
+    Array.isArray(e.paid) && e.paid.length <= e.parts &&
+    new Set(e.paid).size === e.paid.length && e.paid.every(p => integer(p, 0, e.parts - 1)) &&
+    (!['Receita','Despesa'].includes(e.kind) || e.parts === 1) &&
+    (e.kind === 'Recorrente' || e.amount >= e.parts)
+  ) && unique(data.entries)
+}
+
+export function addMonths(date, offset) {
+  const [y, m, d] = date.split('-').map(Number)
+  const last = new Date(Date.UTC(y, m + offset, 0)).getUTCDate()
+  return new Date(Date.UTC(y, m - 1 + offset, Math.min(last, d))).toISOString().slice(0, 10)
+}
+
+export function occurrences(entries, start, end) {
+  const rows = []
+  for (const entry of entries) {
+    for (let part = 0; part < entry.parts; part += 1) {
+      const date = addMonths(entry.date, part)
+      if (date > end) break
+      if (date < start) continue
+      const amount = entry.kind === 'Recorrente' ? entry.amount :
+        Math.floor(entry.amount / entry.parts) + Number(part < entry.amount % entry.parts)
+      rows.push({ entry, part, date, amount, paid: entry.paid.includes(part) })
+    }
+  }
+  return rows.sort((a,b) => a.date.localeCompare(b.date) || a.entry.name.localeCompare(b.entry.name))
+}

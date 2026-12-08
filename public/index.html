@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Casa360 · Finanças pessoais</title>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+<header><div class="brand">Casa<span>360</span></div><span id="identity"></span><button id="logout" hidden>Sair</button></header>
+<main>
+  <p id="status" role="status" aria-live="polite"></p>
+  <section id="access" class="panel auth" hidden>
+    <h1>Suas finanças em dia</h1>
+    <form id="auth"><label>E-mail<input type="email" name="email" autocomplete="username" maxlength="254" required></label>
+      <label>Senha<input type="password" name="password" autocomplete="current-password" minlength="12" maxlength="128" required></label>
+      <button type="submit" value="login">Entrar</button>
+      <button type="submit" value="register" class="secondary">Criar conta</button>
+    </form>
+  </section>
+  <div id="workspace" hidden>
+    <div class="intro"><div><h1>Visão financeira</h1><p>Organize receitas, despesas e compromissos da sua casa.</p></div>
+      <label>Mês de referência<input id="month" type="month" min="2000-01" max="2099-12"></label>
+    </div>
+    <div id="summary" class="summary"></div>
+    <details class="panel editor"><summary>Novo lançamento ou edição</summary>
+      <form id="entry" class="grid">
+        <input name="id" type="hidden">
+        <label>Descrição<input name="name" maxlength="120" required></label>
+        <label>Tipo<select name="kind"></select></label>
+        <label id="amountLabel">Valor total (R$)<input name="amount" type="number" min=".01" max="10000000" step=".01" required></label>
+        <label>Primeiro vencimento<input name="date" type="date" required></label>
+        <label id="partsLabel">Meses ou parcelas<input name="parts" type="number" min="1" max="360" value="1" required></label>
+        <label>Categoria<select name="category"></select></label>
+        <label id="cardLabel">Cartão<select name="card"></select></label>
+        <div class="actions"><button>Salvar lançamento</button><button id="cancel" type="button" class="secondary">Limpar</button></div>
+      </form>
+    </details>
+    <section class="panel"><h2>Lançamentos do mês</h2><div class="scroll"><table><thead><tr><th>Vencimento</th><th>Descrição</th><th>Valor</th><th>Situação</th><th>Ações</th></tr></thead><tbody id="entries"></tbody></table></div></section>
+    <details class="panel editor"><summary>Todos os lançamentos cadastrados</summary><ul id="allEntries"></ul></details>
+    <section class="panel"><h2>Projeção de 12 meses</h2><div class="scroll"><table><thead><tr><th>Mês</th><th>Receitas</th><th>Despesas</th><th>Resultado mensal</th><th>Acumulado no período</th></tr></thead><tbody id="forecast"></tbody></table></div></section>
+    <div class="settings">
+      <section class="panel editor"><h2>Cartões</h2><form id="card"><input name="id" type="hidden"><label>Nome<input name="name" maxlength="60" required></label><label>Limite (R$)<input name="limit" type="number" min="0" max="10000000" step=".01" required></label><button>Salvar cartão</button></form><ul id="cards"></ul></section>
+      <section class="panel editor"><h2>Categorias</h2><form id="category"><input name="id" type="hidden"><label>Nome<input name="name" maxlength="60" required></label><button>Salvar categoria</button></form><ul id="categories"></ul></section>
+    </div>
+    <section class="panel editor"><h2>Relatórios e backup</h2><div class="actions"><button id="print">Imprimir / salvar PDF</button><button id="backup" class="secondary">Baixar backup JSON</button><label>Restaurar backup JSON<input type="file" id="restore" accept=".json,application/json"></label></div></section>
+  </div>
+</main>
+</html>

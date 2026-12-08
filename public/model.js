@@ -1,3 +1,8 @@
+export const categoryIcons = Object.freeze({
+  tag:'Etiqueta', home:'Casa', card:'Cartão', cart:'Compras', car:'Carro', bolt:'Energia',
+  water:'Água', wifi:'Internet', heart:'Saúde', wallet:'Carteira', food:'Alimentação',
+  bank:'Banco', coffee:'Café', gift:'Presente', book:'Estudos', plane:'Viagem'
+})
 export const kinds = ['Receita', 'Despesa', 'Cartão', 'Empréstimo', 'Recorrente']
 export const today = () => new Intl.DateTimeFormat('sv-SE', {timeZone:'America/Sao_Paulo'}).format(new Date())
 const validText = (value, limit) => typeof value === 'string' && value.trim().length > 0 && value.length <= limit
@@ -13,7 +18,8 @@ export function validate(data) {
       !Array.isArray(data.categories) || data.entries.length > 1000 ||
       data.cards.length > 100 || data.categories.length > 100) return false
   if (!data.cards.every(c => c && id(c.id) && validText(c.name, 60) && integer(c.limit, 0, 1000000000))) return false
-  if (!data.categories.every(c => c && id(c.id) && validText(c.name, 60))) return false
+  if (!data.categories.every(c => c && id(c.id) && validText(c.name, 60) &&
+      (c.icon === undefined || (typeof c.icon === 'string' && Object.hasOwn(categoryIcons,c.icon))))) return false
   const cards = new Set(data.cards.map(c => c.id))
   const categories = new Set(data.categories.map(c => c.id))
   return unique(data.cards) && unique(data.categories) && data.entries.every(e =>

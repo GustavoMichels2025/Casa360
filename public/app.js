@@ -1,4 +1,4 @@
-import {addMonths, excludeOccurrence, kinds, occurrences, today, validate} from './model.js'
+import {addMonths, categoryIcons, excludeOccurrence, kinds, occurrences, today, validate} from './model.js'
 
 const byId = id => document.getElementById(id)
 const entry = byId('entry')
@@ -6,6 +6,8 @@ const month = byId('month')
 const status = byId('status')
 const categoryDialog = byId('category-dialog')
 const categoryStatus = byId('category-status')
+const categoryForm = byId('category')
+const categoryToEdit = byId('category-to-edit')
 const money = new Intl.NumberFormat('pt-BR', {style:'currency', currency:'BRL'})
 const brl = cents => money.format(cents / 100)
 const dateBR = date => date.split('-').reverse().join('/')
@@ -89,18 +91,19 @@ function openQuickEntry(label, kind, category) {
 }
 
 function renderTiles(categories) {
-  const shortcuts = tilePresets.map(([label, name, tone, kind]) => tile(label, name, tone,
-    () => openQuickEntry(label, kind, categories.find(category => sameCategory(category.name,label)))))
+  const shortcuts = tilePresets.map(([label, name, tone, kind]) => {
+    const category = categories.find(item => sameCategory(item.name,label))
+    return tile(label, category?.icon ?? name, tone, () => openQuickEntry(label,kind,category))
+  })
   const custom = categories.filter(category => !tilePresets.some(([label]) => sameCategory(category.name,label)))
-    .map(category => tile(category.name,'tag','green',() => openQuickEntry(category.name,'Despesa',category)))
+    .map(category => tile(category.name,category.icon ?? 'tag','green',() => openQuickEntry(category.name,'Despesa',category)))
   const addCategory = tile('Nova categoria','plus','green',() => {
-    const form = byId('category')
-    form.reset()
-    form.elements.id.value = ''
+    categoryToEdit.value = ''
+    byId('manage-categories').open = false
+    loadCategoryForm()
     categoryStatus.textContent = ''
-    byId('category-heading').textContent = 'Nova categoria'
     categoryDialog.showModal()
-    form.elements.name.focus()
+    categoryForm.elements.name.focus()
   })
   addCategory.id = 'add-category'
   byId('quick-actions').replaceChildren(...shortcuts,...custom,addCategory)
@@ -299,30 +302,29 @@ function render() {
     }))
     return li
   }))
-  renderSettings('card',cards,item => {
+  renderCards(cards,item => {
     const used = entries.filter(e=>e.card===item.id).reduce((sum,e)=>{
       const open = occurrences([e],'2000-01-01','2130-01-01').filter(r=>!r.paid)
       return sum+open.reduce((value,r)=>value+r.amount,0)
     },0)
     return ' · limite '+brl(item.limit)+' · em aberto '+brl(used)+' · disponível '+brl(item.limit-used)
   })
-  byId('saved-categories').hidden = categories.length === 0
-  renderSettings('category',categories,()=> '')
+  byId('manage-categories').hidden = categories.length === 0
+  selectOptions(categoryToEdit,categories,'Selecione uma categoria')
 }
 
-function renderSettings(type, items, label) {
-  const field = byId(type)
-  const list = byId(type === 'card' ? 'cards' : 'categories')
+function renderCards(items, label) {
+  const field = byId('card')
+  const list = byId('cards')
   list.replaceChildren(...items.map(item=>{
     const li = document.createElement('li')
     li.append(item.name+label(item),action('Editar',()=>{
       field.elements.id.value=item.id
       field.elements.name.value=item.name
-      if (type==='card') field.elements.limit.value=(item.limit/100).toFixed(2)
-      else byId('category-heading').textContent = 'Editar categoria'
+      field.elements.limit.value=(item.limit/100).toFixed(2)
       field.elements.name.focus()
     }),action('Excluir',async ()=>{
-      if (state.data.entries.some(e=>e[type]===item.id)) throw new Error('Há lançamentos vinculados a este cadastro.')
+      if (state.data.entries.some(e=>e.card===item.id)) throw new Error('Há lançamentos vinculados a este cadastro.')
       if (confirm('Excluir '+item.name+'?')) await save({...state.data,[list.id]:items.filter(e=>e.id!==item.id)})
     }))
     return li
@@ -377,24 +379,69 @@ categoryDialog.addEventListener('close', () => {
   if (state) byId('add-category')?.focus()
 })
 
-for (const [type,key] of [['category','categories'],['card','cards']]) {
-  const form = byId(type)
-  form.onsubmit = event => {
-    event.preventDefault()
-    run(async ()=>{
-      const {id,name,limit} = Object.fromEntries(new FormData(form))
-      const item = {id:id || crypto.randomUUID(),name:name.trim(),...(type==='card'?{limit:cents(limit)}:{})}
-      const items = state.data[key]
-      await save({...state.data,[key]:id ? items.map(e=>e.id===id?item:e) : [...items,item]})
-      form.reset()
-      form.elements.id.value=''
-      if (type === 'category') {
-        categoryDialog.close()
-        status.dataset.success = ''
-        status.textContent = 'Categoria salva com sucesso.'
-      }
-    })
-  }
+const iconOptions = byId('category-icon-options')
+for (const [name,label] of Object.entries(categoryIcons)) {
+  const option = document.createElement('label')
+  const radio = document.createElement('input')
+  radio.type = 'radio'
+  radio.name = 'categoryIcon'
+  radio.value = name
+  radio.defaultChecked = name === 'tag'
+  const choice = document.createElement('span')
+  choice.append(icon(name), label)
+  option.append(radio, choice)
+  iconOptions.append(option)
+}
+
+function loadCategoryForm(category) {
+  categoryForm.reset()
+  categoryForm.elements.id.value = category?.id ?? ''
+  categoryForm.elements.name.value = category?.name ?? ''
+  const preset = category && tilePresets.find(([label]) => sameCategory(label,category.name))
+  categoryForm.elements.categoryIcon.value = category?.icon ?? preset?.[1] ?? 'tag'
+  byId('category-heading').textContent = category ? 'Editar categoria' : 'Nova categoria'
+  byId('delete-category').hidden = !category
+}
+
+categoryToEdit.onchange = () => {
+  categoryStatus.textContent = ''
+  loadCategoryForm(state.data.categories.find(category => category.id === categoryToEdit.value))
+}
+
+byId('delete-category').onclick = () => run(async () => {
+  const id = categoryForm.elements.id.value
+  const category = state.data.categories.find(item => item.id === id)
+  if (!category) return
+  if (state.data.entries.some(item => item.category === id)) throw new Error('Há lançamentos vinculados a esta categoria.')
+  if (!confirm('Excluir a categoria ' + category.name + '?')) return
+  await save({...state.data,categories:state.data.categories.filter(item => item.id !== id)})
+  categoryDialog.close()
+})
+
+categoryForm.onsubmit = event => {
+  event.preventDefault()
+  run(async () => {
+    const {id,name,categoryIcon} = Object.fromEntries(new FormData(categoryForm))
+    const category = {id:id || crypto.randomUUID(),name:name.trim(),icon:categoryIcon}
+    const items = state.data.categories
+    await save({...state.data,categories:id ? items.map(item => item.id === id ? category : item) : [...items,category]})
+    categoryDialog.close()
+    status.dataset.success = ''
+    status.textContent = 'Categoria salva com sucesso.'
+  })
+}
+
+const cardForm = byId('card')
+cardForm.onsubmit = event => {
+  event.preventDefault()
+  run(async () => {
+    const {id,name,limit} = Object.fromEntries(new FormData(cardForm))
+    const card = {id:id || crypto.randomUUID(),name:name.trim(),limit:cents(limit)}
+    const cards = state.data.cards
+    await save({...state.data,cards:id ? cards.map(item => item.id === id ? card : item) : [...cards,card]})
+    cardForm.reset()
+    cardForm.elements.id.value = ''
+  })
 }
 byId('print').onclick = ()=>window.print()
 byId('backup').onclick = ()=>{

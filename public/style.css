@@ -114,3 +114,25 @@ th,td{border-color:#383f3b}
 .category-dialog ul { margin: 0; }
 #category-status { color: #ffc6ae; margin-top: .6rem; }
 #category-status:empty { display: none; }
+
+.category-icon-field { min-width: 0; margin: 0; padding: 0; border: 0; }
+.category-icon-field legend { margin-bottom: .4rem; font-weight: 600; }
+.category-icon-options { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: .35rem; }
+.category-icon-options label { position: relative; min-width: 0; cursor: pointer; }
+.category-icon-options input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.category-icon-options span {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: .25rem;
+  min-height: 3.3rem;
+  padding: .3rem .1rem;
+  border: 1px solid #48534d;
+  border-radius: 9px;
+  font-size: .72rem;
+}
+.category-icon-options .icon { color: #8fdaad; width: 1.3rem; height: 1.3rem; }
+.category-icon-options input:checked + span { background: #274538; border-color: #84d7a8; }
+.category-icon-options input:focus-visible + span { outline: 2px solid #84d7a8; outline-offset: 2px; }
+#manage-categories { margin-top: .85rem; }
+#delete-category { margin-top: .5rem; }

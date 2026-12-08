@@ -1,4 +1,4 @@
-import {categoryIcons, excludeOccurrence, kinds, monthlyOccurrences, monthlyProjection, occurrences, shortcutLayout, today, totals, upcomingExpenses, validate} from './model.js?v=relatorio1'
+import {categoryIcons, excludeOccurrence, groupOccurrencesByCategory, kinds, monthlyOccurrences, monthlyProjection, occurrences, shortcutLayout, today, totals, upcomingExpenses, validate} from './model.js?v=historico1'
 
 const byId = id => document.getElementById(id)
 const entry = byId('entry')
@@ -374,6 +374,7 @@ function appendRow(tbody, ...values) {
     if (Array.isArray(value)) cell.append(...value)
     else cell.textContent = value
   }
+  return row
 }
 
 function selectOptions(select, rows, empty) {
@@ -451,6 +452,71 @@ function renderBalance({income, expenses, realized}) {
   }))
 }
 
+function renderMonthlyEntries(rows,categories,cards) {
+  const table = byId('entries')
+  const grouped = byId('history-order').value === 'category'
+  const categoryNames = new Map(categories.map(category => [category.id,category.name]))
+  const cardNames = new Map(cards.map(card => [card.id,card.name]))
+  table.replaceChildren()
+  if (!rows.length) {
+    const row = table.insertRow()
+    row.className = 'history-empty'
+    const cell = row.insertCell()
+    cell.colSpan = 5
+    cell.textContent = 'Nenhum lançamento neste mês.'
+    return
+  }
+
+  function renderEntry({entry:item,part,date,amount,paid}) {
+    const toggle = action(paid?'Reabrir':'Dar baixa',async () => {
+      const data = structuredClone(state.data)
+      const target = data.entries.find(e=>e.id===item.id)
+      target.paid = paid ? target.paid.filter(p=>p!==part) : [...target.paid,part]
+      await save(data)
+    })
+    const subtitle = [item.kind, !grouped && categoryNames.get(item.category),
+      cardNames.get(item.card), item.parts>1 ? (part+1)+'/'+item.parts : ''].filter(Boolean).join(' · ')
+    const remove = action('Excluir',async () => {
+      const subject = item.kind === 'Recorrente' ? 'esta ocorrência' :
+        item.parts > 1 ? 'esta parcela' : 'este lançamento'
+      if (!confirm('Excluir ' + subject + ' de ' + dateBR(date) + '?')) return
+      await save({...state.data, entries:excludeOccurrence(state.data.entries,item.id,part)})
+      if (entry.elements.id.value === item.id) resetEntry()
+      status.dataset.success = ''
+      status.textContent = 'Lançamento excluído.'
+    })
+    const row = appendRow(table,dateBR(date),item.name+' · '+subtitle,brl(amount),paid?'Realizado':'Pendente',
+      [toggle,action('Editar',()=>edit(item)),remove])
+    row.className = 'history-entry'
+    row.setAttribute('role','row')
+    for (const cell of row.cells) cell.setAttribute('role','cell')
+  }
+
+  if (!grouped) {
+    rows.forEach(renderEntry)
+    return
+  }
+  for (const {name,rows:items} of groupOccurrencesByCategory(rows,categories)) {
+    const row = table.insertRow()
+    row.className = 'history-category'
+    const heading = document.createElement('th')
+    heading.scope = 'row'
+    heading.colSpan = 5
+    const title = document.createElement('span')
+    title.className = 'icon-label'
+    title.append(icon('tag'),name)
+    const detail = document.createElement('span')
+    detail.className = 'history-category-summary'
+    const {income,expenses} = totals(items)
+    const amounts = [income && 'Receitas ' + brl(income),expenses && 'Despesas ' + brl(expenses)].filter(Boolean)
+    const count = items.length === 1 ? '1 lançamento' : items.length + ' lançamentos'
+    detail.textContent = [count,'Subtotal: ' + amounts.join(' · ')].join(' · ')
+    heading.append(title,detail)
+    row.append(heading)
+    items.forEach(renderEntry)
+  }
+}
+
 function render() {
   const {entries,cards,categories} = state.data
   selectOptions(entry.elements.card,cards,'Selecione')
@@ -464,30 +530,7 @@ function render() {
   byId('print-year').href = reportLink + '&scope=year'
   renderTiles(categories)
   renderUpcoming()
-  const table = byId('entries')
-  table.replaceChildren()
-  if (!rows.length) appendRow(table,'','Nenhum lançamento neste mês.','','','')
-  for (const {entry:item,part,date,amount,paid} of rows) {
-    const toggle = action(paid?'Reabrir':'Dar baixa',async () => {
-      const data = structuredClone(state.data)
-      const target = data.entries.find(e=>e.id===item.id)
-      target.paid = paid ? target.paid.filter(p=>p!==part) : [...target.paid,part]
-      await save(data)
-    })
-    const subtitle = [item.kind, categories.find(c=>c.id===item.category)?.name,
-      cards.find(c=>c.id===item.card)?.name, item.parts>1 ? (part+1)+'/'+item.parts : ''].filter(Boolean).join(' · ')
-    const remove = action('Excluir',async () => {
-      const subject = item.kind === 'Recorrente' ? 'esta ocorrência' :
-        item.parts > 1 ? 'esta parcela' : 'este lançamento'
-      if (!confirm('Excluir ' + subject + ' de ' + dateBR(date) + '?')) return
-      await save({...state.data, entries:excludeOccurrence(state.data.entries,item.id,part)})
-      if (entry.elements.id.value === item.id) resetEntry()
-      status.dataset.success = ''
-      status.textContent = 'Lançamento excluído.'
-    })
-    appendRow(table,dateBR(date),item.name+' · '+subtitle,brl(amount),paid?'Realizado':'Pendente',
-      [toggle,action('Editar',()=>edit(item)),remove])
-  }
+  renderMonthlyEntries(rows,categories,cards)
   const forecast = byId('forecast')
   forecast.replaceChildren()
   for (const period of monthlyProjection(entries,month.value)) {
@@ -540,6 +583,11 @@ entry.elements.paidAtEntry.onchange = () => { paymentChosen = true }
 byId('cancel').onclick = resetEntry
 month.value = today().slice(0,7)
 month.onchange = () => { if (month.validity.valid && month.value) render() }
+byId('history-order').onchange = () => {
+  if (!state || !month.value || !month.validity.valid) return
+  const {entries,categories,cards} = state.data
+  renderMonthlyEntries(monthlyOccurrences(entries,month.value),categories,cards)
+}
 resetEntry()
 const authForm = byId('auth')
 authForm.onsubmit = event => {

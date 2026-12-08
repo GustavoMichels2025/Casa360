@@ -94,6 +94,19 @@ export function monthlyOccurrences(entries, month) {
   return occurrences(entries, start, nextMonth).filter(row => row.date < nextMonth)
 }
 
+export function groupOccurrencesByCategory(rows, categories) {
+  const names = new Map(categories.map(category => [category.id,category.name]))
+  const groups = new Map()
+  for (const row of rows) {
+    const id = names.has(row.entry.category) ? row.entry.category : ''
+    if (!groups.has(id)) groups.set(id,[])
+    groups.get(id).push(row)
+  }
+  return [...groups].sort(([a],[b]) =>
+    Number(!a) - Number(!b) || (names.get(a) ?? '').localeCompare(names.get(b) ?? '', 'pt-BR'))
+    .map(([id,items]) => ({name:names.get(id) ?? 'Sem categoria',rows:items}))
+}
+
 export function totals(rows) {
   let income = 0
   let expenses = 0

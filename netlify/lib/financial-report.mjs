@@ -1,5 +1,5 @@
 import {PDFDocument, StandardFonts, rgb} from 'pdf-lib'
-import {occurrences, monthlyOccurrences, monthlyProjection, totals} from '../../public/model.js'
+import {groupOccurrencesByCategory, occurrences, monthlyOccurrences, monthlyProjection, totals} from '../../public/model.js'
 
 const amountFormat = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'})
 const brl = cents => amountFormat.format(cents / 100).replace(/\u00a0/g, ' ')
@@ -132,7 +132,6 @@ export async function financialReport(data, month, {annual = false} = {}) {
   })
   y -= 66
 
-  const categories = new Map(data.categories.map(item => [item.id,item.name]))
   const cards = new Map(data.cards.map(item => [item.id,item.name]))
   const entryColumns = [
     {label:'Vencimento',width:74},{label:'Descrição',width:contentWidth - 234},
@@ -149,16 +148,7 @@ export async function financialReport(data, month, {annual = false} = {}) {
       continue
     }
 
-    const groups = new Map()
-    for (const row of monthRows) {
-      const category = categories.has(row.entry.category) ? row.entry.category : ''
-      if (!groups.has(category)) groups.set(category,[])
-      groups.get(category).push(row)
-    }
-
-    const orderedGroups = [...groups].sort(([a],[b]) =>
-      Number(!a) - Number(!b) || (categories.get(a) ?? '').localeCompare(categories.get(b) ?? '', 'pt-BR'))
-    for (const [category,items] of orderedGroups) {
+    for (const {name,rows:items} of groupOccurrencesByCategory(monthRows,data.categories)) {
       const entryRows = items.map(({entry,date,part,amount,paid}) => [
         dateBR(date),
         [entry.name,entry.kind,cards.get(entry.card),
@@ -171,7 +161,7 @@ export async function financialReport(data, month, {annual = false} = {}) {
         expenses ? 'Despesas: ' + brl(expenses) : ''
       ].filter(Boolean).join(' · ')
       entryRows.push(['Subtotal',subtotal,'',''])
-      table(categories.get(category) ?? 'Sem categoria',entryColumns,entryRows,label)
+      table(name,entryColumns,entryRows,label)
     }
   }
 

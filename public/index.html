@@ -51,8 +51,23 @@
     <section class="panel report-panel" data-view="forecast" hidden><h2><span class="icon-label" data-icon="chart">Projeção de 12 meses</span></h2><div class="scroll"><table><thead><tr><th>Mês</th><th>Receitas</th><th>Despesas</th><th>Resultado mensal</th><th>Acumulado no período</th></tr></thead><tbody id="forecast"></tbody></table></div></section>
     <div class="settings">
       <section class="panel editor" data-view="cards" hidden><h2><span class="icon-label" data-icon="card">Cartões</span></h2><form id="card"><input name="id" type="hidden"><label>Nome<input name="name" maxlength="60" required></label><label>Limite (R$)<input name="limit" type="number" min="0" max="10000000" step=".01" required></label><button><span class="icon-label" data-icon="check">Salvar cartão</span></button></form><ul id="cards"></ul></section>
-      <details id="category-panel" class="panel editor" data-view="home"><summary><span class="icon-label" data-icon="tag">Categorias</span></summary><form id="category"><input name="id" type="hidden"><label>Nome<input name="name" maxlength="60" required></label><button><span class="icon-label" data-icon="check">Salvar categoria</span></button></form><ul id="categories"></ul></details>
     </div>
+    <dialog id="category-dialog" class="panel editor category-dialog" aria-labelledby="category-title">
+      <h2 id="category-title"><span class="icon-label" data-icon="tag"><span id="category-heading">Nova categoria</span></span></h2>
+      <form id="category">
+        <input name="id" type="hidden">
+        <label>Nome<input name="name" maxlength="60" required autofocus></label>
+        <div class="actions">
+          <button type="submit"><span class="icon-label" data-icon="check">Salvar categoria</span></button>
+          <button id="close-category" type="button" class="secondary">Fechar</button>
+        </div>
+      </form>
+      <p id="category-status" role="status" aria-live="polite"></p>
+      <section id="saved-categories" aria-label="Categorias cadastradas" hidden>
+        <h3>Categorias cadastradas</h3>
+        <ul id="categories"></ul>
+      </section>
+    </dialog>
     <section class="panel editor" data-view="history" hidden><h2><span class="icon-label" data-icon="backup">Relatórios e backup</span></h2><div class="actions"><button id="print"><span class="icon-label" data-icon="printer">Imprimir / salvar PDF</span></button><button id="backup" class="secondary"><span class="icon-label" data-icon="download">Baixar backup JSON</span></button><label><span class="icon-label" data-icon="upload">Restaurar backup JSON</span><input type="file" id="restore" accept=".json,application/json"></label></div></section>
   </div>
 </main>

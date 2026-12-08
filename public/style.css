@@ -101,3 +101,16 @@ th,td{border-color:#383f3b}
 .realized-metric{grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between;gap:.6rem;border-top:1px solid #3a574e;padding-top:.4rem}
 .realized-metric strong{font-size:.95rem}
 .quick-grid button .quick-badge .icon{color:inherit}
+
+.category-dialog {
+  color: inherit;
+  width: min(30rem, calc(100% - 1.5rem));
+  max-height: min(85dvh, 100% - 1.5rem);
+  margin: auto;
+  overflow: auto;
+}
+.category-dialog::backdrop { background: rgb(0 0 0 / .65); }
+.category-dialog h3 { font-size: .95rem; margin: 1rem 0 .4rem; }
+.category-dialog ul { margin: 0; }
+#category-status { color: #ffc6ae; margin-top: .6rem; }
+#category-status:empty { display: none; }

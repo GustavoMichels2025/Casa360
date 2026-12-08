@@ -4,6 +4,8 @@ const byId = id => document.getElementById(id)
 const entry = byId('entry')
 const month = byId('month')
 const status = byId('status')
+const categoryDialog = byId('category-dialog')
+const categoryStatus = byId('category-status')
 const money = new Intl.NumberFormat('pt-BR', {style:'currency', currency:'BRL'})
 const brl = cents => money.format(cents / 100)
 const dateBR = date => date.split('-').reverse().join('/')
@@ -95,9 +97,12 @@ function renderTiles(categories) {
     const form = byId('category')
     form.reset()
     form.elements.id.value = ''
-    byId('category-panel').open = true
+    categoryStatus.textContent = ''
+    byId('category-heading').textContent = 'Nova categoria'
+    categoryDialog.showModal()
     form.elements.name.focus()
   })
+  addCategory.id = 'add-category'
   byId('quick-actions').replaceChildren(...shortcuts,...custom,addCategory)
 }
 
@@ -116,15 +121,17 @@ async function run(task) {
   status.textContent = ''
   delete status.dataset.success
   byId('access-status').textContent = ''
+  categoryStatus.textContent = ''
   try { await task() } catch (error) {
     if (error.status === 401 && state) showAccess()
-    const message = state ? status : byId('access-status')
+    const message = categoryDialog.open ? categoryStatus : state ? status : byId('access-status')
     message.textContent = error.message
   } finally { busy = false }
 }
 
 function showAccess() {
   state = undefined
+  if (categoryDialog.open) categoryDialog.close()
   byId('workspace').hidden = true
   byId('logout').hidden = true
   byId('identity').textContent = ''
@@ -289,6 +296,7 @@ function render() {
     },0)
     return ' · limite '+brl(item.limit)+' · em aberto '+brl(used)+' · disponível '+brl(item.limit-used)
   })
+  byId('saved-categories').hidden = categories.length === 0
   renderSettings('category',categories,()=> '')
 }
 
@@ -301,6 +309,7 @@ function renderSettings(type, items, label) {
       field.elements.id.value=item.id
       field.elements.name.value=item.name
       if (type==='card') field.elements.limit.value=(item.limit/100).toFixed(2)
+      else byId('category-heading').textContent = 'Editar categoria'
       field.elements.name.focus()
     }),action('Excluir',async ()=>{
       if (state.data.entries.some(e=>e[type]===item.id)) throw new Error('Há lançamentos vinculados a este cadastro.')
@@ -352,6 +361,11 @@ entry.onsubmit = event => {
     status.scrollIntoView({block:'nearest'})
   })
 }
+byId('close-category').onclick = () => categoryDialog.close()
+categoryDialog.addEventListener('close', () => {
+  if (state) byId('add-category')?.focus()
+})
+
 for (const [type,key] of [['category','categories'],['card','cards']]) {
   const form = byId(type)
   form.onsubmit = event => {
@@ -363,6 +377,11 @@ for (const [type,key] of [['category','categories'],['card','cards']]) {
       await save({...state.data,[key]:id ? items.map(e=>e.id===id?item:e) : [...items,item]})
       form.reset()
       form.elements.id.value=''
+      if (type === 'category') {
+        categoryDialog.close()
+        status.dataset.success = ''
+        status.textContent = 'Categoria salva com sucesso.'
+      }
     })
   }
 }

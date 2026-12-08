@@ -136,3 +136,28 @@ th,td{border-color:#383f3b}
 .category-icon-options input:focus-visible + span { outline: 2px solid #84d7a8; outline-offset: 2px; }
 #manage-categories { margin-top: .85rem; }
 #delete-category { margin-top: .5rem; }
+
+.section-heading { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin-bottom: .65rem; }
+.section-heading h2 { margin: 0; }
+.section-heading button { font-size: .82rem; }
+.due-list,.shortcut-list { list-style: none; padding: 0; margin: 0; }
+.due-list li + li,.shortcut-list li + li { border-top: 1px solid #3a433e; }
+.due-link {
+  display: flex; align-items: center; justify-content: space-between; gap: .6rem; width: 100%;
+  text-align: left; background: transparent; color: inherit; padding: .5rem .3rem;
+}
+.due-link strong { display: block; }
+.due-link time { color: var(--muted); font-size: .82rem; }
+.due-link > span:last-child { white-space: nowrap; color: #ffc1bc; }
+.due-link:hover { background: #303732; }
+.shortcut-list li {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: .4rem; padding: .45rem 0;
+}
+.shortcut-controls { display: flex; flex-wrap: wrap; gap: .2rem; }
+.shortcut-controls button { min-height: 36px; }
+.shortcut-controls button:disabled { cursor: default; opacity: .4; }
+#shortcut-dialog > .actions { margin-top: .75rem; }
+.dialog-status { color: #ffc6ae; margin-top: .6rem; }
+.dialog-status:empty { display: none; }
+@media print { .due-panel { display:none!important; } }

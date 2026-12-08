@@ -1,4 +1,4 @@
-import {addMonths, categoryIcons, excludeOccurrence, kinds, occurrences, today, validate} from './model.js'
+import {addMonths, categoryIcons, excludeOccurrence, kinds, occurrences, shortcutLayout, today, upcomingExpenses, validate} from './model.js'
 
 const byId = id => document.getElementById(id)
 const entry = byId('entry')
@@ -6,6 +6,8 @@ const month = byId('month')
 const status = byId('status')
 const categoryDialog = byId('category-dialog')
 const categoryStatus = byId('category-status')
+const shortcutDialog = byId('shortcut-dialog')
+const shortcutStatus = byId('shortcut-status')
 const categoryForm = byId('category')
 const categoryToEdit = byId('category-to-edit')
 const money = new Intl.NumberFormat('pt-BR', {style:'currency', currency:'BRL'})
@@ -32,6 +34,8 @@ let state
 let busy = false
 let amountsHidden = false
 let pendingCategory = ''
+let dueDate
+let shortcutDraft
 const tilePresets = [
   ['Moradia','home','amber','Despesa'],
   ['Cartão de crédito','card','violet','Cartão'],
@@ -90,13 +94,25 @@ function openQuickEntry(label, kind, category) {
   field.focus()
 }
 
-function renderTiles(categories) {
-  const shortcuts = tilePresets.map(([label, name, tone, kind]) => {
+function shortcutsFor(categories) {
+  const presets = tilePresets.map(([label, name, tone, kind]) => {
     const category = categories.find(item => sameCategory(item.name,label))
-    return tile(label, category?.icon ?? name, tone, () => openQuickEntry(label,kind,category))
+    return {id:'preset:' + name,label,name:category?.icon ?? name,tone,kind,category}
   })
   const custom = categories.filter(category => !tilePresets.some(([label]) => sameCategory(category.name,label)))
-    .map(category => tile(category.name,category.icon ?? 'tag','green',() => openQuickEntry(category.name,'Despesa',category)))
+    .map(category => ({
+      id:'category:' + category.id,label:category.name,name:category.icon ?? 'tag',tone:'green',kind:'Despesa',category
+    }))
+  return new Map([...presets,...custom].map(shortcut => [shortcut.id,shortcut]))
+}
+
+function renderTiles(categories) {
+  const shortcuts = shortcutsFor(categories)
+  const {order,hidden} = shortcutLayout([...shortcuts.keys()],state.data.shortcuts)
+  const tiles = order.filter(id => !hidden.includes(id)).map(id => {
+    const {label,name,tone,kind,category} = shortcuts.get(id)
+    return tile(label,name,tone,() => openQuickEntry(label,kind,category))
+  })
   const addCategory = tile('Nova categoria','plus','green',() => {
     categoryToEdit.value = ''
     byId('manage-categories').open = false
@@ -106,8 +122,120 @@ function renderTiles(categories) {
     categoryForm.elements.name.focus()
   })
   addCategory.id = 'add-category'
-  byId('quick-actions').replaceChildren(...shortcuts,...custom,addCategory)
+  byId('quick-actions').replaceChildren(...tiles,addCategory)
 }
+
+function shortcutButton(label, shortcut, callback) {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.className = 'secondary'
+  button.textContent = label
+  button.setAttribute('aria-label',label + ' ' + shortcut)
+  button.onclick = callback
+  return button
+}
+
+function renderShortcutOrder(focusLabel) {
+  const shortcuts = shortcutsFor(state.data.categories)
+  const {order,hidden} = shortcutDraft
+  const visible = order.filter(id => !hidden.includes(id))
+  const row = (id, buttons) => {
+    const item = document.createElement('li')
+    const title = document.createElement('span')
+    const shortcut = shortcuts.get(id)
+    title.className = 'icon-label'
+    title.append(icon(shortcut.name),shortcut.label)
+    const controls = document.createElement('div')
+    controls.className = 'shortcut-controls'
+    controls.append(...buttons)
+    item.append(title,controls)
+    return item
+  }
+  byId('shortcut-order').replaceChildren(...visible.map((id,index) => {
+    const {label} = shortcuts.get(id)
+    const move = (offset,button) => {
+      const current = order.indexOf(id)
+      const next = order.indexOf(visible[index + offset])
+      ;[order[current],order[next]] = [order[next],order[current]]
+      renderShortcutOrder(button.getAttribute('aria-label'))
+    }
+    const up = shortcutButton('Subir',label,() => move(-1,up))
+    const down = shortcutButton('Descer',label,() => move(1,down))
+    up.disabled = index === 0
+    down.disabled = index === visible.length - 1
+    const remove = shortcutButton('Remover',label,() => {
+      hidden.push(id)
+      renderShortcutOrder('Restaurar ' + label)
+    })
+    return row(id,[up,down,remove])
+  }))
+  byId('shortcut-hidden').replaceChildren(...hidden.map(id => {
+    const {label} = shortcuts.get(id)
+    return row(id,[shortcutButton('Restaurar',label,() => {
+      shortcutDraft.hidden = hidden.filter(value => value !== id)
+      renderShortcutOrder('Remover ' + label)
+    })])
+  }))
+  byId('shortcut-empty').hidden = visible.length > 0
+  byId('removed-shortcuts').hidden = hidden.length === 0
+  if (focusLabel) {
+    const button = [...shortcutDialog.querySelectorAll('button')].find(item => item.getAttribute('aria-label') === focusLabel)
+    if (button?.disabled) button.parentElement.querySelector('button:not(:disabled)')?.focus()
+    else button?.focus()
+  }
+}
+
+byId('organize-shortcuts').onclick = () => {
+  const ids = [...shortcutsFor(state.data.categories).keys()]
+  shortcutDraft = shortcutLayout(ids,state.data.shortcuts)
+  shortcutStatus.textContent = ''
+  renderShortcutOrder()
+  shortcutDialog.showModal()
+}
+byId('cancel-shortcuts').onclick = () => shortcutDialog.close()
+byId('save-shortcuts').onclick = () => run(async () => {
+  await save({...state.data,shortcuts:shortcutDraft})
+  shortcutDialog.close()
+  status.dataset.success = ''
+  status.textContent = 'Atalhos atualizados.'
+})
+
+function renderUpcoming() {
+  dueDate = today()
+  const rows = upcomingExpenses(state.data.entries,dueDate)
+  byId('due-empty').hidden = rows.length > 0
+  byId('due-list').replaceChildren(...rows.map(({entry:item,date,amount}) => {
+    const row = document.createElement('li')
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'due-link'
+    const title = document.createElement('strong')
+    title.textContent = item.name
+    const dateLabel = document.createElement('time')
+    dateLabel.dateTime = date
+    dateLabel.textContent = date === dueDate ? 'Hoje · ' + dateBR(date) : dateBR(date)
+    const details = document.createElement('span')
+    details.append(title,dateLabel)
+    const value = document.createElement('span')
+    value.textContent = amountsHidden ? '••••••' : brl(amount)
+    button.append(details,value)
+    button.onclick = () => {
+      month.value = date.slice(0,7)
+      render()
+      showView('history')
+      byId('monthly-entries').focus()
+    }
+    row.append(button)
+    return row
+  }))
+}
+
+function refreshUpcoming() {
+  if (state && dueDate !== today()) renderUpcoming()
+}
+window.addEventListener('focus',refreshUpcoming)
+document.addEventListener('visibilitychange',refreshUpcoming)
+window.setInterval(refreshUpcoming,60000)
 
 async function api(action, method = 'GET', data) {
   const response = await fetch('/.netlify/functions/api?action=' + action, {
@@ -125,9 +253,11 @@ async function run(task) {
   delete status.dataset.success
   byId('access-status').textContent = ''
   categoryStatus.textContent = ''
+  shortcutStatus.textContent = ''
   try { await task() } catch (error) {
     if (error.status === 401 && state) showAccess()
-    const message = categoryDialog.open ? categoryStatus : state ? status : byId('access-status')
+    const message = shortcutDialog.open ? shortcutStatus :
+      categoryDialog.open ? categoryStatus : state ? status : byId('access-status')
     message.textContent = error.message
   } finally { busy = false }
 }
@@ -135,6 +265,7 @@ async function run(task) {
 function showAccess() {
   state = undefined
   if (categoryDialog.open) categoryDialog.close()
+  if (shortcutDialog.open) shortcutDialog.close()
   byId('workspace').hidden = true
   byId('logout').hidden = true
   byId('identity').textContent = ''
@@ -259,6 +390,7 @@ function render() {
   const {income,expenses} = total(rows)
   renderBalance(income, expenses, rows)
   renderTiles(categories)
+  renderUpcoming()
   const table = byId('entries')
   table.replaceChildren()
   if (!rows.length) appendRow(table,'','Nenhum lançamento neste mês.','','','')

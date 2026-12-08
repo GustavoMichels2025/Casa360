@@ -13,10 +13,26 @@ const id = value => typeof value === 'string' && /^[0-9a-f-]{36}$/.test(value)
 const unique = rows => new Set(rows.map(row => row.id)).size === rows.length
 const validParts = (parts, count) => Array.isArray(parts) && parts.length <= count &&
   new Set(parts).size === parts.length && parts.every(part => integer(part, 0, count - 1))
+const validShortcutIds = ids => Array.isArray(ids) && ids.length <= 112 &&
+  new Set(ids).size === ids.length && ids.every(value => typeof value === 'string' &&
+    /^(preset:[a-z]+|category:[0-9a-f-]{36})$/.test(value))
+
+export function shortcutLayout(ids, saved) {
+  const available = new Set(ids)
+  const order = (saved?.order ?? []).filter(id => available.has(id))
+  const known = new Set(order)
+  return {
+    order: [...order, ...ids.filter(id => !known.has(id))],
+    hidden: (saved?.hidden ?? []).filter(id => available.has(id))
+  }
+}
+
 export function validate(data) {
   if (!data || !Array.isArray(data.entries) || !Array.isArray(data.cards) ||
       !Array.isArray(data.categories) || data.entries.length > 1000 ||
       data.cards.length > 100 || data.categories.length > 100) return false
+  if (data.shortcuts !== undefined && (!data.shortcuts ||
+      !validShortcutIds(data.shortcuts.order) || !validShortcutIds(data.shortcuts.hidden))) return false
   if (!data.cards.every(c => c && id(c.id) && validText(c.name, 60) && integer(c.limit, 0, 1000000000))) return false
   if (!data.categories.every(c => c && id(c.id) && validText(c.name, 60) &&
       (c.icon === undefined || (typeof c.icon === 'string' && Object.hasOwn(categoryIcons,c.icon))))) return false
@@ -63,4 +79,11 @@ export function excludeOccurrence(entries, id, part) {
     if (excluded.length === entry.parts) return []
     return [{...entry, excluded, paid:entry.paid.filter(value => value !== part)}]
   })
+}
+
+export function upcomingExpenses(entries, from, days = 3) {
+  const end = new Date(from + 'T00:00:00Z')
+  end.setUTCDate(end.getUTCDate() + days)
+  return occurrences(entries,from,end.toISOString().slice(0,10))
+    .filter(row => !row.paid && row.entry.kind !== 'Receita')
 }

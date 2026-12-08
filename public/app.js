@@ -753,12 +753,63 @@ function syncReportScope() {
 reportScope.addEventListener('change',syncReportScope)
 syncReportScope()
 
+const reportDialog = byId('report-dialog')
+const reportDownload = byId('download-report')
+const reportStatus = byId('report-status')
+let reportUrl
+
+reportDialog.addEventListener('close', () => {
+  if (reportUrl) URL.revokeObjectURL(reportUrl)
+  reportUrl = undefined
+  reportDownload.removeAttribute('href')
+})
+
+byId('report-close').onclick = () => reportDialog.close()
+byId('report-home').onclick = () => {
+  reportDialog.close()
+  showView('home')
+  byId('views').querySelector('[data-view-link="home"]').focus()
+}
+
 byId('report-options').addEventListener('submit', event => {
-  if (reportScope.value === 'loan') return
-  const details = byId('report-details')
-  if (details.checked || byId('report-projection').checked) return
   event.preventDefault()
-  details.setCustomValidity('Selecione lançamentos, projeção ou ambos.')
-  details.reportValidity()
-  details.setCustomValidity('')
+  const details = byId('report-details')
+  if (reportScope.value !== 'loan' && !details.checked && !byId('report-projection').checked) {
+    details.setCustomValidity('Selecione lançamentos, projeção ou ambos.')
+    details.reportValidity()
+    details.setCustomValidity('')
+    return
+  }
+
+  const form = event.currentTarget
+  const params = new URLSearchParams(new FormData(form))
+  run(async () => {
+    const button = byId('generate-report')
+    button.disabled = true
+    reportStatus.hidden = false
+    reportStatus.textContent = 'Gerando PDF…'
+    try {
+      const response = await fetch(form.action + '?' + params)
+      if (response.status === 401) throw Object.assign(new Error('Sua sessão expirou. Entre novamente.'),{status:401})
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({}))
+        throw new Error(error.error || 'Não foi possível gerar o relatório.')
+      }
+      if (!response.headers.get('Content-Type')?.startsWith('application/pdf'))
+        throw new Error('O relatório recebido não está no formato PDF.')
+      const pdf = await response.blob()
+      const name = response.headers.get('Content-Disposition')?.match(/filename="(Casa360-[a-z0-9-]+\.pdf)"/i)?.[1]
+      reportUrl = URL.createObjectURL(pdf)
+      reportDownload.href = reportUrl
+      reportDownload.download = name ?? 'Casa360.pdf'
+      reportStatus.hidden = true
+      reportDialog.showModal()
+      reportDownload.focus()
+    } catch (error) {
+      reportStatus.textContent = error.message
+      if (error.status === 401) throw error
+    } finally {
+      button.disabled = false
+    }
+  })
 })

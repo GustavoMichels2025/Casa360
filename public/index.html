@@ -3,8 +3,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Casa360 · Finanças pessoais</title>
-<link rel="stylesheet" href="/style.css?v=pdfopcoes2">
-<script type="module" src="/app.js?v=pdfopcoes2"></script>
+<link rel="stylesheet" href="/style.css?v=pdfmenu1">
+<script type="module" src="/app.js?v=pdfmenu1"></script>
 <header><div class="brand"><span class="icon-label" data-icon="home">Casa<span>360</span></span></div><span id="identity"></span><button id="logout" hidden><span class="icon-label" data-icon="logout">Sair</span></button></header>
 <main>
   <p id="access-status" role="status" aria-live="polite"></p>
@@ -152,8 +152,17 @@
       <label id="report-loan-label" hidden>Empréstimo<select id="report-loan" name="loan" disabled></select></label>
       <label class="history-check"><input id="report-details" name="details" type="checkbox" value="1" checked> Incluir lançamentos</label>
       <label class="history-check"><input id="report-projection" name="projection" type="checkbox" value="1"> Incluir projeção de 12 meses</label>
-      <button type="submit"><span class="icon-label" data-icon="printer">Gerar PDF</span></button>
+      <button id="generate-report" type="submit"><span class="icon-label" data-icon="printer">Gerar PDF</span></button>
+      <p id="report-status" role="status" aria-live="polite" hidden></p>
     </form><div class="actions report-backup"><button id="backup" class="secondary"><span class="icon-label" data-icon="download">Baixar backup JSON</span></button><label><span class="icon-label" data-icon="upload">Restaurar backup JSON</span><input type="file" id="restore" accept=".json,application/json"></label></div></section>
+    <dialog id="report-dialog" class="panel editor category-dialog" aria-labelledby="report-dialog-title">
+      <h2 id="report-dialog-title">Relatório pronto</h2>
+      <div class="actions">
+        <a id="download-report" class="pdf-link" download><span class="icon-label" data-icon="download">Salvar / baixar PDF</span></a>
+        <button id="report-home" type="button" class="secondary">Voltar ao início</button>
+        <button id="report-close" type="button" class="secondary">Fechar</button>
+      </div>
+    </dialog>
   </div>
 </main>
 </html>

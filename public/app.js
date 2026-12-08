@@ -1,4 +1,4 @@
-import {addMonths, kinds, occurrences, today, validate} from './model.js'
+import {addMonths, excludeOccurrence, kinds, occurrences, today, validate} from './model.js'
 
 const byId = id => document.getElementById(id)
 const entry = byId('entry')
@@ -268,7 +268,17 @@ function render() {
     })
     const subtitle = [item.kind, categories.find(c=>c.id===item.category)?.name,
       cards.find(c=>c.id===item.card)?.name, item.parts>1 ? (part+1)+'/'+item.parts : ''].filter(Boolean).join(' · ')
-    appendRow(table,dateBR(date),item.name+' · '+subtitle,brl(amount),paid?'Realizado':'Pendente',[toggle,action('Editar',()=>edit(item))])
+    const remove = action('Excluir',async () => {
+      const subject = item.kind === 'Recorrente' ? 'esta ocorrência' :
+        item.parts > 1 ? 'esta parcela' : 'este lançamento'
+      if (!confirm('Excluir ' + subject + ' de ' + dateBR(date) + '?')) return
+      await save({...state.data, entries:excludeOccurrence(state.data.entries,item.id,part)})
+      if (entry.elements.id.value === item.id) resetEntry()
+      status.dataset.success = ''
+      status.textContent = 'Lançamento excluído.'
+    })
+    appendRow(table,dateBR(date),item.name+' · '+subtitle,brl(amount),paid?'Realizado':'Pendente',
+      [toggle,action('Editar',()=>edit(item)),remove])
   }
   const forecast = byId('forecast')
   forecast.replaceChildren()
@@ -351,6 +361,7 @@ entry.onsubmit = event => {
     const candidate = {...values,id:values.id || crypto.randomUUID(),name:values.name.trim(),parts,
       amount:cents(values.amount),card:values.kind==='Cartão'?values.card:'',
       paid:previous?.paid.filter(p=>p<parts) || []}
+    if (previous?.excluded) candidate.excluded = previous.excluded.filter(part => part < parts)
     if (previous?.paid.length && ['kind','date','parts','amount','card'].some(key=>previous[key]!==candidate[key]))
       throw new Error('Reabra as parcelas baixadas antes de alterar tipo, vencimento, valor, cartão ou quantidade.')
     await save({...state.data,categories,entries:previous ? state.data.entries.map(e=>e.id===candidate.id?candidate:e) : [...state.data.entries,candidate]})

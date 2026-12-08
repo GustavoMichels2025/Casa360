@@ -6,6 +6,8 @@ const date = value => typeof value === 'string' && /^20\d\d-\d\d-\d\d$/.test(val
 const integer = (value, min, max) => Number.isInteger(value) && value >= min && value <= max
 const id = value => typeof value === 'string' && /^[0-9a-f-]{36}$/.test(value)
 const unique = rows => new Set(rows.map(row => row.id)).size === rows.length
+const validParts = (parts, count) => Array.isArray(parts) && parts.length <= count &&
+  new Set(parts).size === parts.length && parts.every(part => integer(part, 0, count - 1))
 export function validate(data) {
   if (!data || !Array.isArray(data.entries) || !Array.isArray(data.cards) ||
       !Array.isArray(data.categories) || data.entries.length > 1000 ||
@@ -19,8 +21,9 @@ export function validate(data) {
     integer(e.amount, 1, 1000000000) && integer(e.parts, 1, 360) &&
     (!e.category || categories.has(e.category)) &&
     (e.kind === 'Cartão' ? cards.has(e.card) : e.card === '') &&
-    Array.isArray(e.paid) && e.paid.length <= e.parts &&
-    new Set(e.paid).size === e.paid.length && e.paid.every(p => integer(p, 0, e.parts - 1)) &&
+    validParts(e.paid, e.parts) &&
+    (e.excluded === undefined || (validParts(e.excluded, e.parts) &&
+      e.paid.every(part => !e.excluded.includes(part)))) &&
     (!['Receita','Despesa'].includes(e.kind) || e.parts === 1) &&
     (e.kind === 'Recorrente' || e.amount >= e.parts)
   ) && unique(data.entries)
@@ -38,11 +41,20 @@ export function occurrences(entries, start, end) {
     for (let part = 0; part < entry.parts; part += 1) {
       const date = addMonths(entry.date, part)
       if (date > end) break
-      if (date < start) continue
+      if (date < start || entry.excluded?.includes(part)) continue
       const amount = entry.kind === 'Recorrente' ? entry.amount :
         Math.floor(entry.amount / entry.parts) + Number(part < entry.amount % entry.parts)
       rows.push({ entry, part, date, amount, paid: entry.paid.includes(part) })
     }
   }
   return rows.sort((a,b) => a.date.localeCompare(b.date) || a.entry.name.localeCompare(b.entry.name))
+}
+
+export function excludeOccurrence(entries, id, part) {
+  return entries.flatMap(entry => {
+    if (entry.id !== id || entry.excluded?.includes(part)) return [entry]
+    const excluded = [...(entry.excluded ?? []), part]
+    if (excluded.length === entry.parts) return []
+    return [{...entry, excluded, paid:entry.paid.filter(value => value !== part)}]
+  })
 }

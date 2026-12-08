@@ -1,9 +1,14 @@
 import {PDFDocument, StandardFonts, rgb} from 'pdf-lib'
-import {monthlyOccurrences, monthlyProjection, totals} from '../../public/model.js'
+import {occurrences, monthlyOccurrences, monthlyProjection, totals} from '../../public/model.js'
 
 const amountFormat = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'})
 const brl = cents => amountFormat.format(cents / 100).replace(/\u00a0/g, ' ')
 const dateBR = value => value.split('-').reverse().join('/')
+const monthFormat = new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'})
+const monthLabel = month => {
+  const label = monthFormat.format(new Date(month + '-01T00:00:00Z'))
+  return label[0].toLocaleUpperCase('pt-BR') + label.slice(1)
+}
 const dark = rgb(.09,.25,.19)
 const muted = rgb(.29,.37,.33)
 const rule = rgb(.81,.87,.84)
@@ -14,9 +19,11 @@ const pageWidth = 595.28
 const pageHeight = 841.89
 const contentWidth = pageWidth - 2 * margin
 
-export async function financialReport(data, month) {
+export async function financialReport(data, month, {annual = false} = {}) {
+  const year = month.slice(0,4)
+  const reportPeriod = annual ? year : monthLabel(month)
   const pdf = await PDFDocument.create()
-  pdf.setTitle('Casa360 - Relatório financeiro ' + dateBR(month))
+  pdf.setTitle('Casa360 - Relatório financeiro ' + reportPeriod)
   pdf.setCreator('Casa360')
   const regular = await pdf.embedFont(StandardFonts.Helvetica)
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold)
@@ -35,11 +42,14 @@ export async function financialReport(data, month) {
     page = pdf.addPage([pageWidth,pageHeight])
     page.drawRectangle({x:0,y:pageHeight - 83,width:pageWidth,height:83,color:dark})
     draw('Casa360',margin,pageHeight - 39,{size:22,font:bold,color:white})
-    draw('Relatório financeiro  ·  ' + dateBR(month),margin,pageHeight - 62,{size:11,color:white})
+    draw('Relatório financeiro  ·  ' + reportPeriod,margin,pageHeight - 62,{size:11,color:white})
     y = pageHeight - 109
   }
 
+  const wrapped = new Map()
   function wrap(text, width, size) {
+    const key = width + ':' + size + ':' + text
+    if (wrapped.has(key)) return wrapped.get(key)
     const lines = []
     let line = ''
     for (const character of printable(text)) {
@@ -56,13 +66,23 @@ export async function financialReport(data, month) {
       line += character
     }
     if (line) lines.push(line.trim())
-    return lines.length ? lines : ['']
+    if (!lines.length) lines.push('')
+    wrapped.set(key, lines)
+    return lines
   }
 
-  function table(title,columns,rows) {
-    const heading = () => {
-      draw(title,margin,y,{size:14,font:bold})
-      y -= 26
+  function table(title,columns,rows,context) {
+    const titleLines = wrap(title,contentWidth - 24,14)
+    const heading = (continued = false) => {
+      if (continued && context) {
+        draw(context,margin,y,{size:11,font:bold})
+        y -= 17
+      }
+      for (const line of titleLines) {
+        draw(line,margin,y,{size:14,font:bold})
+        y -= 17
+      }
+      y -= 9
       page.drawRectangle({x:margin,y:y-7,width:contentWidth,height:20,color:tint})
       let x = margin
       for (const column of columns) {
@@ -72,27 +92,35 @@ export async function financialReport(data, month) {
       }
       y -= 22
     }
-    if (y < margin + 78) newPage()
-    heading()
-    for (const row of rows) {
+    let continued = false
+    if (y < margin + 70 + 17*titleLines.length) {
+      newPage()
+      continued = true
+    }
+    heading(continued)
+    rows.forEach((row,index) => {
       const lines = row.map((value,index) => wrap(value,columns[index].width - 14,9))
       const height = Math.max(...lines.map(line => line.length)) * 12 + 8
-      if (y - height < margin) { newPage(); heading() }
+      if (y - height < margin) { newPage(); heading(true) }
       let x = margin
-      lines.forEach((cell,index) => {
-        const {right,width} = columns[index]
+      const font = context && index === rows.length - 1 ? bold : regular
+      lines.forEach((cell,columnIndex) => {
+        const {right,width} = columns[columnIndex]
         const position = right ? x + width - 7 : x + 7
-        cell.forEach((line,offset) => draw(line,position,y - offset*12,{size:9,alignRight:right}))
+        cell.forEach((line,offset) => draw(line,position,y - offset*12,{size:9,font,alignRight:right}))
         x += width
       })
       page.drawLine({start:{x:margin,y:y-height+8},end:{x:pageWidth-margin,y:y-height+8},thickness:.5,color:rule})
       y -= height
-    }
+    })
     y -= 12
   }
 
   newPage()
-  const rows = monthlyOccurrences(data.entries,month)
+  const months = annual ? Array.from({length:12},(_,index) => year + '-' + String(index+1).padStart(2,'0')) : [month]
+  const rows = annual ? occurrences(data.entries,year + '-01-01',year + '-12-31') : monthlyOccurrences(data.entries,month)
+  const monthsWithRows = new Map(months.map(key => [key,[]]))
+  for (const row of rows) monthsWithRows.get(row.date.slice(0,7)).push(row)
   const {income,expenses,realized} = totals(rows)
   const metrics = [['Receitas',income],['Despesas',expenses],['Saldo previsto',income-expenses],['Resultado realizado',realized]]
   const metricWidth = contentWidth / metrics.length
@@ -106,25 +134,57 @@ export async function financialReport(data, month) {
 
   const categories = new Map(data.categories.map(item => [item.id,item.name]))
   const cards = new Map(data.cards.map(item => [item.id,item.name]))
-  const entryRows = rows.map(({entry,date,part,amount,paid}) => [
-    dateBR(date),
-    [entry.name,entry.kind,categories.get(entry.category),cards.get(entry.card),
-      entry.parts > 1 ? (part+1) + '/' + entry.parts : ''].filter(Boolean).join(' · '),
-    brl(amount),paid ? 'Realizado' : 'Pendente'
-  ])
-  table('Lançamentos do mês',[
+  const entryColumns = [
     {label:'Vencimento',width:74},{label:'Descrição',width:contentWidth - 234},
     {label:'Valor',width:93,right:true},{label:'Situação',width:67}
-  ],entryRows.length ? entryRows : [['','Nenhum lançamento neste mês.','','']])
+  ]
+  for (const [key,monthRows] of monthsWithRows) {
+    const label = monthLabel(key)
+    if (y < margin + (monthRows.length ? 137 : 52)) newPage()
+    draw(label,margin,y,{size:18,font:bold})
+    y -= 31
+    if (!monthRows.length) {
+      draw('Nenhum lançamento neste mês.',margin,y,{color:muted})
+      y -= 34
+      continue
+    }
 
-  const projected = monthlyProjection(data.entries,month).map(period => [
-    dateBR(period.month),brl(period.income),brl(period.expenses),
-    brl(period.income-period.expenses),brl(period.cumulative)
-  ])
-  table('Projeção de 12 meses',[
-    {label:'Mês',width:63},
-    ...['Receitas','Despesas','Resultado','Acumulado'].map(label => ({label,right:true,width:(contentWidth - 63)/4}))
-  ],projected)
+    const groups = new Map()
+    for (const row of monthRows) {
+      const category = categories.has(row.entry.category) ? row.entry.category : ''
+      if (!groups.has(category)) groups.set(category,[])
+      groups.get(category).push(row)
+    }
+
+    const orderedGroups = [...groups].sort(([a],[b]) =>
+      Number(!a) - Number(!b) || (categories.get(a) ?? '').localeCompare(categories.get(b) ?? '', 'pt-BR'))
+    for (const [category,items] of orderedGroups) {
+      const entryRows = items.map(({entry,date,part,amount,paid}) => [
+        dateBR(date),
+        [entry.name,entry.kind,cards.get(entry.card),
+          entry.parts > 1 ? (part+1) + '/' + entry.parts : ''].filter(Boolean).join(' · '),
+        brl(amount),paid ? 'Realizado' : 'Pendente'
+      ])
+      const {income,expenses} = totals(items)
+      const subtotal = [
+        income ? 'Receitas: ' + brl(income) : '',
+        expenses ? 'Despesas: ' + brl(expenses) : ''
+      ].filter(Boolean).join(' · ')
+      entryRows.push(['Subtotal',subtotal,'',''])
+      table(categories.get(category) ?? 'Sem categoria',entryColumns,entryRows,label)
+    }
+  }
+
+  if (!annual) {
+    const projected = monthlyProjection(data.entries,month).map(period => [
+      dateBR(period.month),brl(period.income),brl(period.expenses),
+      brl(period.income-period.expenses),brl(period.cumulative)
+    ])
+    table('Projeção de 12 meses',[
+      {label:'Mês',width:63},
+      ...['Receitas','Despesas','Resultado','Acumulado'].map(label => ({label,right:true,width:(contentWidth - 63)/4}))
+    ],projected)
+  }
 
   const allPages = pdf.getPages()
   allPages.forEach((sheet,index) => {

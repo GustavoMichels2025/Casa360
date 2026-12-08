@@ -459,7 +459,9 @@ function render() {
   if (pendingCategory) entry.elements.category.add(new Option(pendingCategory,'quick-default',false,quickSelected))
   const rows = monthlyOccurrences(entries,month.value)
   renderBalance(totals(rows))
-  byId('print').href = '/.netlify/functions/api?action=report&month=' + encodeURIComponent(month.value)
+  const reportLink = '/.netlify/functions/api?action=report&month=' + encodeURIComponent(month.value)
+  byId('print').href = reportLink
+  byId('print-year').href = reportLink + '&scope=year'
   renderTiles(categories)
   renderUpcoming()
   const table = byId('entries')

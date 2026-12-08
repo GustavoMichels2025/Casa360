@@ -103,14 +103,16 @@ export default async function handler(request, context) {
     if (reportRequest) {
       const month = searchParams.get('month') ?? ''
       if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month)) return json({error:'Selecione um mês válido.'}, 400)
+      const annual = searchParams.get('scope') === 'year'
       const [, [ledger]] = await sql.transaction([
         setOwner,
         sql`SELECT data FROM casa360.ledger WHERE owner=${session.owner}`
       ])
-      const pdf = await financialReport(ledger?.data ?? {entries:[],cards:[],categories:[]}, month)
+      const pdf = await financialReport(ledger?.data ?? {entries:[],cards:[],categories:[]}, month, {annual})
+      const period = annual ? month.slice(0,4) : month
       return new Response(pdf, {headers:{
         'Content-Type':'application/pdf',
-        'Content-Disposition':`inline; filename="Casa360-${month}.pdf"`,
+        'Content-Disposition':`inline; filename="Casa360-${period}.pdf"`,
         'Cache-Control':'private, no-store',
         'X-Content-Type-Options':'nosniff'
       }})

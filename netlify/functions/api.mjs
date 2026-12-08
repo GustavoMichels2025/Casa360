@@ -102,13 +102,14 @@ export default async function handler(request, context) {
     const setOwner = sql`SELECT set_config('casa360.owner', ${session.owner}, true)`
     if (reportRequest) {
       const month = searchParams.get('month') ?? ''
-      if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month)) return json({error:'Selecione um mês válido.'}, 400)
+      if (searchParams.get('scope') !== 'loan' && !/^20\d{2}-(0[1-9]|1[0-2])$/.test(month)) return json({error:'Selecione um mês válido.'}, 400)
       const annual = searchParams.get('scope') === 'year'
+      const loanMode = searchParams.get('scope') === 'loan'
       const custom = searchParams.get('custom') === '1'
-      const details = !custom || searchParams.get('details') === '1'
-      const projection = custom ? searchParams.get('projection') === '1' : !annual
+      const details = loanMode || !custom || searchParams.get('details') === '1'
+      const projection = !loanMode && (custom ? searchParams.get('projection') === '1' : !annual)
       if (!details && !projection) return json({error:'Selecione lançamentos ou projeção.'},400)
-      const category = searchParams.get('category') ?? ''
+      const category = loanMode ? '' : searchParams.get('category') ?? ''
       const [, [ledger]] = await sql.transaction([
         setOwner,
         sql`SELECT data FROM casa360.ledger WHERE owner=${session.owner}`
@@ -116,8 +117,10 @@ export default async function handler(request, context) {
       const data = ledger?.data ?? {entries:[],cards:[],categories:[]}
       if (category && category !== 'uncategorized' && !data.categories.some(item => item.id === category))
         return json({error:'Selecione uma categoria válida.'},400)
-      const pdf = await financialReport(data, month, {annual, details, projection, category})
-      const period = annual ? month.slice(0,4) : month
+      const loan = loanMode ? data.entries.find(item => item.kind === 'Empréstimo' && item.id === searchParams.get('loan')) : null
+      if (loanMode && !loan) return json({error:'Selecione um empréstimo válido.'},400)
+      const pdf = await financialReport(data, loan?.date.slice(0,7) ?? month, {annual, details, projection, category, loan})
+      const period = loan ? 'emprestimo' : annual ? month.slice(0,4) : month
       return new Response(pdf, {headers:{
         'Content-Type':'application/pdf',
         'Content-Disposition':`inline; filename="Casa360-${period}.pdf"`,

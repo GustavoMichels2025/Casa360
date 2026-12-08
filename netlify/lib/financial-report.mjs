@@ -1,5 +1,5 @@
 import {PDFDocument, StandardFonts, rgb} from 'pdf-lib'
-import {groupOccurrencesByCategory, occurrences, monthlyOccurrences, monthlyProjection, totals} from '../../public/model.js'
+import {addMonths, groupOccurrencesByCategory, occurrences, monthlyOccurrences, monthlyProjection, totals} from '../../public/model.js'
 
 const amountFormat = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'})
 const brl = cents => amountFormat.format(cents / 100).replace(/\u00a0/g, ' ')
@@ -19,9 +19,9 @@ const pageWidth = 595.28
 const pageHeight = 841.89
 const contentWidth = pageWidth - 2 * margin
 
-export async function financialReport(data, month, {annual = false, details = true, projection = !annual, category = ''} = {}) {
+export async function financialReport(data, month, {annual = false, details = true, projection = !annual, category = '', loan = null} = {}) {
   const year = month.slice(0,4)
-  const reportPeriod = annual && details ? year : monthLabel(month)
+  const reportPeriod = loan ? 'Todas as parcelas do empréstimo' : annual && details ? year : monthLabel(month)
   const categoryNames = new Map(data.categories.map(item => [item.id,item.name]))
   const entries = category === 'uncategorized' ? data.entries.filter(entry => !categoryNames.has(entry.category)) :
     category ? data.entries.filter(entry => entry.category === category) : data.entries
@@ -48,6 +48,10 @@ export async function financialReport(data, month, {annual = false, details = tr
     draw('Casa360',margin,pageHeight - 39,{size:22,font:bold,color:white})
     draw('Relatório financeiro  ·  ' + reportPeriod,margin,pageHeight - 62,{size:11,color:white})
     y = pageHeight - 109
+    if (loan) {
+      wrap(loan.name,contentWidth,11).forEach(line => { draw(line,margin,y,{size:11,font:bold}); y -= 16 })
+      y -= 8
+    }
     if (categoryLabel) {
       draw('Categoria: ' + categoryLabel,margin,y,{size:11,font:bold})
       y -= 24
@@ -126,8 +130,8 @@ export async function financialReport(data, month, {annual = false, details = tr
 
   newPage()
   if (details) {
-    const months = annual ? Array.from({length:12},(_,index) => year + '-' + String(index+1).padStart(2,'0')) : [month]
-    const rows = annual ? occurrences(entries,year + '-01-01',year + '-12-31') : monthlyOccurrences(entries,month)
+    const months = loan ? Array.from({length:loan.parts},(_,index) => addMonths(loan.date,index).slice(0,7)) : annual ? Array.from({length:12},(_,index) => year + '-' + String(index+1).padStart(2,'0')) : [month]
+    const rows = loan ? occurrences([loan],loan.date,addMonths(loan.date,loan.parts-1)) : annual ? occurrences(entries,year + '-01-01',year + '-12-31') : monthlyOccurrences(entries,month)
     const monthsWithRows = new Map(months.map(key => [key,[]]))
     for (const row of rows) monthsWithRows.get(row.date.slice(0,7)).push(row)
     const {income,expenses,realized} = totals(rows)

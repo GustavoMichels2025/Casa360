@@ -3,8 +3,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Casa360 · Finanças pessoais</title>
-<link rel="stylesheet" href="/style.css?v=pdfopcoes1">
-<script type="module" src="/app.js?v=pdfopcoes1"></script>
+<link rel="stylesheet" href="/style.css?v=pdfopcoes2">
+<script type="module" src="/app.js?v=pdfopcoes2"></script>
 <header><div class="brand"><span class="icon-label" data-icon="home">Casa<span>360</span></span></div><span id="identity"></span><button id="logout" hidden><span class="icon-label" data-icon="logout">Sair</span></button></header>
 <main>
   <p id="access-status" role="status" aria-live="polite"></p>
@@ -146,9 +146,10 @@
     <section class="panel editor" data-view="history" hidden><h2><span class="icon-label" data-icon="backup">Relatórios e backup</span></h2><form id="report-options" action="/.netlify/functions/api" method="get" class="grid">
       <input type="hidden" name="action" value="report">
       <input type="hidden" name="custom" value="1">
-      <label>Período<select name="scope"><option value="month">Mês</option><option value="year">Ano</option></select></label>
-      <label>Mês de referência<input id="report-month" name="month" type="month" min="2000-01" max="2099-12" required></label>
-      <label>Categoria<select id="report-category" name="category"></select></label>
+      <label>Período<select id="report-scope" name="scope"><option value="month">Mês</option><option value="year">Ano</option><option value="loan">Todas as parcelas de um empréstimo</option></select></label>
+      <label id="report-period-label">Mês de referência<input id="report-month" name="month" type="month" min="2000-01" max="2099-12" required></label>
+      <label id="report-category-label">Categoria<select id="report-category" name="category"></select></label>
+      <label id="report-loan-label" hidden>Empréstimo<select id="report-loan" name="loan" disabled></select></label>
       <label class="history-check"><input id="report-details" name="details" type="checkbox" value="1" checked> Incluir lançamentos</label>
       <label class="history-check"><input id="report-projection" name="projection" type="checkbox" value="1"> Incluir projeção de 12 meses</label>
       <button type="submit"><span class="icon-label" data-icon="printer">Gerar PDF</span></button>

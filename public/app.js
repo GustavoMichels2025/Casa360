@@ -535,6 +535,9 @@ function render() {
   const categoryChoices = [...sortedCategories,{id:'uncategorized',name:'Sem categoria'}]
   selectOptions(byId('history-category'),categoryChoices,'Todas as categorias')
   selectOptions(byId('report-category'),categoryChoices,'Todas as categorias')
+  const loans = entries.filter(item => item.kind === 'Empréstimo')
+    .map(item => ({id:item.id,name:item.name + ' · ' + dateBR(item.date)}))
+  selectOptions(byId('report-loan'),loans,'Selecione um empréstimo')
   renderMonthlyEntries(rows,categories,cards)
   const forecast = byId('forecast')
   forecast.replaceChildren()
@@ -735,7 +738,23 @@ month.addEventListener('change', () => {
   if (month.validity.valid && month.value) byId('report-month').value = month.value
 })
 
+const reportScope = byId('report-scope')
+function syncReportScope() {
+  const loanMode = reportScope.value === 'loan'
+  for (const field of ['report-month','report-category','report-details','report-projection']) {
+    const input = byId(field)
+    input.disabled = loanMode
+    input.closest('label').hidden = loanMode
+  }
+  byId('report-loan').disabled = !loanMode
+  byId('report-loan').required = loanMode
+  byId('report-loan-label').hidden = !loanMode
+}
+reportScope.addEventListener('change',syncReportScope)
+syncReportScope()
+
 byId('report-options').addEventListener('submit', event => {
+  if (reportScope.value === 'loan') return
   const details = byId('report-details')
   if (details.checked || byId('report-projection').checked) return
   event.preventDefault()

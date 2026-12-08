@@ -70,11 +70,25 @@ export default async function handler(request, context) {
       if (token) await sql`DELETE FROM casa360.sessions WHERE token_hash = ${token}`
       return json({}, 200, { 'Set-Cookie': `__Host-casa360=; Max-Age=0; ${cookie}` })
     }
-    if (action !== 'ledger' || !['GET', 'PUT'].includes(method)) return json({}, 404)
+    const summaryRequest = action === 'registration-summary' && method === 'GET'
+    if (!summaryRequest && (action !== 'ledger' || !['GET', 'PUT'].includes(method))) return json({}, 404)
     if (!token) return json({}, 401)
-    const [session] = await sql`SELECT s.user_id AS owner,a.email FROM casa360.sessions s JOIN casa360.accounts a
-      ON a.id=s.user_id WHERE s.token_hash=${token} AND s.expires_at>now()`
+    const [session] = await sql`SELECT s.user_id AS owner, a.email,
+        EXISTS (SELECT 1 FROM casa360.indicator_admins ia WHERE ia.account_id = s.user_id) AS can_view_registrations
+      FROM casa360.sessions s JOIN casa360.accounts a ON a.id = s.user_id
+      WHERE s.token_hash = ${token} AND s.expires_at > now()`
     if (!session) return json({}, 401)
+    if (summaryRequest) {
+      if (!session.can_view_registrations) return json({ error: 'Acesso restrito.' }, 403)
+      const [summary] = await sql`WITH local_day AS (
+        SELECT (now() AT TIME ZONE 'America/Sao_Paulo')::date AS day
+      )
+      SELECT count(*)::int AS total,
+        count(*) FILTER (WHERE created_at >= (day::timestamp AT TIME ZONE 'America/Sao_Paulo'))::int AS today,
+        count(*) FILTER (WHERE created_at >= ((day - 6)::timestamp AT TIME ZONE 'America/Sao_Paulo'))::int AS week
+      FROM casa360.accounts CROSS JOIN local_day`
+      return json(summary)
+    }
     const setOwner = sql`SELECT set_config('casa360.owner', ${session.owner}, true)`
     if (method === 'GET') {
       const [, , [ledger]] = await sql.transaction([
@@ -82,7 +96,7 @@ export default async function handler(request, context) {
         sql`INSERT INTO casa360.ledger(owner) VALUES (${session.owner}) ON CONFLICT DO NOTHING`,
         sql`SELECT data,revision FROM casa360.ledger WHERE owner=${session.owner}`
       ])
-      return json({ ...ledger, email: session.email })
+      return json({ ...ledger, email: session.email, canViewRegistrations: session.can_view_registrations })
     }
     if (!Number.isInteger(body?.revision) || body.revision < 0 || !validate(body.data))
       return json({ error: 'Dados financeiros inválidos.' }, 400)

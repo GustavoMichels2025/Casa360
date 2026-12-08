@@ -170,3 +170,14 @@ th,td{border-color:#383f3b}
   min-height: 44px;
 }
 .entry-payment input { width: 1.2rem; height: 1.2rem; accent-color: #77d6a5; }
+
+.dashboard-nav:has(#registrations-nav:not([hidden])) { grid-template-columns: repeat(5,minmax(0,1fr)); }
+.registration-metrics { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .6rem; margin: .8rem 0; }
+.registration-metrics > div { background: #183a30; border: 1px solid #345649; border-radius: 12px; padding: .8rem .55rem; }
+.registration-metrics dt { color: #c3d6cd; font-size: .85rem; }
+.registration-metrics dd { color: #e6f8ee; font-size: clamp(1.25rem,6vw,2rem); font-weight: 700; margin: .15rem 0 0; }
+.registrations-updated { font-size: .8rem; }
+@media (max-width: 385px) {
+  .dashboard-nav:has(#registrations-nav:not([hidden])) button { font-size: .72rem; }
+}
+@media print { .registration-panel { display: none!important; } }

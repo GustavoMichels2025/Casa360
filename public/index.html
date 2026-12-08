@@ -17,10 +17,10 @@
     </form>
   </section>
   <div id="workspace" hidden>
-    <div class="intro"><h1>Visão financeira</h1>
+    <div id="finance-intro" class="intro"><h1>Visão financeira</h1>
       <label><span class="icon-label" data-icon="calendar">Mês de referência</span><input id="month" type="month" min="2000-01" max="2099-12"></label>
     </div>
-    <section class="balance" aria-label="Resumo mensal">
+    <section id="finance-balance" class="balance" aria-label="Resumo mensal">
       <div class="balance-top"><div><span>Saldo previsto</span><strong id="balance-value"></strong></div>
         <button id="toggle-balance" class="icon-button" type="button" aria-label="Ocultar valores" aria-pressed="false"><span data-icon="eye" aria-hidden="true"></span></button></div>
       <div id="summary" class="summary"></div>
@@ -30,8 +30,21 @@
       <button type="button" data-view-link="cards"><span class="icon-label" data-icon="card">Cartões</span></button>
       <button type="button" data-view-link="history"><span class="icon-label" data-icon="list">Histórico</span></button>
       <button type="button" data-view-link="forecast"><span class="icon-label" data-icon="chart">Projeção</span></button>
+      <button id="registrations-nav" type="button" data-view-link="registrations" hidden><span class="icon-label" data-icon="income">Cadastros</span></button>
     </nav>
     <p id="status" role="status" aria-live="polite"></p>
+    <section id="registrations-panel" class="panel registration-panel" data-view="registrations" hidden>
+      <div class="section-heading">
+        <h2>Cadastros do Casa360</h2>
+        <button id="refresh-registrations" type="button" class="secondary">Atualizar</button>
+      </div>
+      <dl id="registration-metrics" class="registration-metrics" aria-live="polite" hidden>
+        <div><dt>Total de contas</dt><dd id="registrations-total"></dd></div>
+        <div><dt>Hoje</dt><dd id="registrations-today"></dd></div>
+        <div><dt>Últimos 7 dias</dt><dd id="registrations-week"></dd></div>
+      </dl>
+      <p id="registrations-updated" class="registrations-updated" role="status"></p>
+    </section>
     <section class="panel due-panel" data-view="home">
       <h2><span class="icon-label" data-icon="calendar">Vencimentos em até 3 dias</span></h2>
       <p id="due-empty" hidden>Nenhuma despesa pendente nesse período.</p>

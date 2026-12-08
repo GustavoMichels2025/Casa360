@@ -54,6 +54,9 @@ const tilePresets = [
 const sameCategory = (a,b) => a.toLocaleLowerCase('pt-BR') === b.toLocaleLowerCase('pt-BR')
 
 function showView(view) {
+  const registrationView = view === 'registrations'
+  byId('finance-intro').hidden = registrationView
+  byId('finance-balance').hidden = registrationView
   for (const panel of document.querySelectorAll('[data-view]')) {
     panel.hidden = !panel.dataset.view.split(' ').includes(view)
   }
@@ -65,8 +68,34 @@ function showView(view) {
 
 byId('views').onclick = event => {
   const view = event.target.closest('[data-view-link]')?.dataset.viewLink
-  if (view) showView(view)
+  if (!view || (view === 'registrations' && !state?.canViewRegistrations)) return
+  showView(view)
+  if (view === 'registrations') refreshRegistrations()
 }
+
+const registrationNumber = new Intl.NumberFormat('pt-BR')
+const registrationDate = new Intl.DateTimeFormat('pt-BR', {
+  dateStyle:'short', timeStyle:'short', timeZone:'America/Sao_Paulo'
+})
+
+function refreshRegistrations() {
+  if (!state?.canViewRegistrations) return
+  run(async () => {
+    const button = byId('refresh-registrations')
+    button.disabled = true
+    try {
+      const summary = await api('registration-summary')
+      for (const key of ['total','today','week']) {
+        byId('registrations-' + key).textContent = registrationNumber.format(summary[key])
+      }
+      byId('registration-metrics').hidden = false
+      byId('registrations-updated').textContent = 'Atualizado em ' + registrationDate.format(new Date())
+    } finally {
+      button.disabled = false
+    }
+  })
+}
+byId('refresh-registrations').onclick = refreshRegistrations
 
 function tile(label, name, tone, callback) {
   const button = document.createElement('button')
@@ -265,6 +294,10 @@ async function run(task) {
 
 function showAccess() {
   state = undefined
+  byId('registrations-nav').hidden = true
+  byId('registration-metrics').hidden = true
+  byId('registrations-updated').textContent = ''
+  for (const key of ['total','today','week']) byId('registrations-' + key).textContent = ''
   if (categoryDialog.open) categoryDialog.close()
   if (shortcutDialog.open) shortcutDialog.close()
   byId('workspace').hidden = true
@@ -276,6 +309,7 @@ function showAccess() {
 async function openWorkspace() {
   state = await api('ledger')
   byId('identity').textContent = state.email
+  byId('registrations-nav').hidden = !state.canViewRegistrations
   byId('access').hidden = true
   byId('workspace').hidden = false
   byId('logout').hidden = false

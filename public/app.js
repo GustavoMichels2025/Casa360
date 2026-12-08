@@ -454,16 +454,19 @@ function renderBalance({income, expenses, realized}) {
 
 function renderMonthlyEntries(rows,categories,cards) {
   const table = byId('entries')
-  const grouped = byId('history-order').value === 'category'
+  const grouped = byId('history-group').checked
+  const selectedCategory = byId('history-category').value
   const categoryNames = new Map(categories.map(category => [category.id,category.name]))
   const cardNames = new Map(cards.map(card => [card.id,card.name]))
+  const visibleRows = selectedCategory === 'uncategorized' ? rows.filter(row => !categoryNames.has(row.entry.category)) :
+    selectedCategory ? rows.filter(row => row.entry.category === selectedCategory) : rows
   table.replaceChildren()
-  if (!rows.length) {
+  if (!visibleRows.length) {
     const row = table.insertRow()
     row.className = 'history-empty'
     const cell = row.insertCell()
     cell.colSpan = 5
-    cell.textContent = 'Nenhum lançamento neste mês.'
+    cell.textContent = selectedCategory ? 'Nenhum lançamento nesta categoria no mês selecionado.' : 'Nenhum lançamento neste mês.'
     return
   }
 
@@ -493,10 +496,10 @@ function renderMonthlyEntries(rows,categories,cards) {
   }
 
   if (!grouped) {
-    rows.forEach(renderEntry)
+    visibleRows.forEach(renderEntry)
     return
   }
-  for (const {name,rows:items} of groupOccurrencesByCategory(rows,categories)) {
+  for (const {name,rows:items} of groupOccurrencesByCategory(visibleRows,categories)) {
     const row = table.insertRow()
     row.className = 'history-category'
     const heading = document.createElement('th')
@@ -530,6 +533,9 @@ function render() {
   byId('print-year').href = reportLink + '&scope=year'
   renderTiles(categories)
   renderUpcoming()
+  const sortedCategories = [...categories].sort((a,b) => a.name.localeCompare(b.name,'pt-BR'))
+  selectOptions(byId('history-category'),[...sortedCategories,{id:'uncategorized',name:'Sem categoria'}],
+    'Todas as categorias')
   renderMonthlyEntries(rows,categories,cards)
   const forecast = byId('forecast')
   forecast.replaceChildren()
@@ -583,11 +589,13 @@ entry.elements.paidAtEntry.onchange = () => { paymentChosen = true }
 byId('cancel').onclick = resetEntry
 month.value = today().slice(0,7)
 month.onchange = () => { if (month.validity.valid && month.value) render() }
-byId('history-order').onchange = () => {
+function updateHistoryFilters() {
   if (!state || !month.value || !month.validity.valid) return
   const {entries,categories,cards} = state.data
   renderMonthlyEntries(monthlyOccurrences(entries,month.value),categories,cards)
 }
+byId('history-group').onchange = updateHistoryFilters
+byId('history-category').onchange = updateHistoryFilters
 resetEntry()
 const authForm = byId('auth')
 authForm.onsubmit = event => {

@@ -223,3 +223,10 @@ th,td{border-color:#383f3b}
   #entries .history-entry td:nth-child(5) { grid-area: 3 / 1 / auto / -1; }
   #entries .history-entry button { margin: .3rem .25rem 0 0; }
 }
+
+.history-controls { display: flex; flex-wrap: wrap; align-items: end; gap: .55rem 1rem; max-width: 100%; }
+.history-controls > label { min-width: 0; }
+.history-controls select { width: 100%; max-width: 16rem; }
+.history-controls .history-check { display: flex; align-items: center; gap: .4rem; min-height: 44px; }
+.history-check input { width: 1.1rem; height: 1.1rem; accent-color: #77d6a5; }
+@media print { .history-controls { display: none; } }

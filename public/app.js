@@ -782,14 +782,15 @@ byId('report-options').addEventListener('submit', event => {
   }
 
   const form = event.currentTarget
-  const params = new URLSearchParams(new FormData(form))
+  const url = new URL(form.getAttribute('action'),window.location.origin)
+  url.search = new URLSearchParams(new FormData(form)).toString()
   run(async () => {
     const button = byId('generate-report')
     button.disabled = true
     reportStatus.hidden = false
     reportStatus.textContent = 'Gerando PDF…'
     try {
-      const response = await fetch(form.action + '?' + params)
+      const response = await fetch(url)
       if (response.status === 401) throw Object.assign(new Error('Sua sessão expirou. Entre novamente.'),{status:401})
       if (!response.ok) {
         const error = await response.json().catch(() => ({}))

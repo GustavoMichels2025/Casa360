@@ -19,3 +19,26 @@ button:disabled{opacity:.65;cursor:wait}button:focus-visible,input:focus-visible
 summary{cursor:pointer;font-weight:750}details[open]>summary{margin-bottom:1rem}.actions{justify-content:flex-start;align-self:end}
 .scroll{overflow:auto}table{border-collapse:collapse;width:100%;text-align:left}th,td{padding:.55rem .55rem;border-bottom:1px solid #e5eae5}thead{background:#edf3ed}td button,li button{margin:.15rem;padding:.25rem .45rem;font-size:.85rem}ul{padding-left:1.2rem;overflow-wrap:anywhere}
 @media print{body,main{background:white;color:black}main{max-width:none}.editor,button,#status,.intro label{display:none!important}.panel,.metric{break-inside:auto;border:0}.metric,.metric strong{color:black}header{background:white;color:black;padding:0 1.25rem}.brand span{color:black}.scroll{overflow:visible}#entries td:last-child,table:has(#entries) th:last-child{display:none}thead{display:table-header-group}tr{break-inside:avoid}}
+
+.icon {
+  display: inline-block;
+  width: 1.15em;
+  height: 1.15em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon-label, td button, li button {
+  display: inline-flex;
+  align-items: center;
+  gap: .45em;
+}
+.icon-label .icon, td button .icon, li button .icon { color: #26704e; }
+header .brand .icon, .metric .icon { color: #bde5a9; }
+button:not(.secondary):not(#logout) .icon { color: #dcf4d5; }
+header .brand .icon-label { color: #fff; }
+header .brand .icon-label { gap: 0; }
+header .brand .icon { margin-right: .45em; }

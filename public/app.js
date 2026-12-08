@@ -8,6 +8,22 @@ const money = new Intl.NumberFormat('pt-BR', {style:'currency', currency:'BRL'})
 const brl = cents => money.format(cents / 100)
 const dateBR = date => date.split('-').reverse().join('/')
 const cents = value => Math.round(Number(value) * 100)
+
+function icon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  const symbol = document.createElementNS(svg.namespaceURI, 'use')
+  svg.classList.add('icon')
+  svg.setAttribute('aria-hidden', 'true')
+  svg.setAttribute('focusable', 'false')
+  symbol.setAttribute('href', '/icons.svg#' + name)
+  svg.append(symbol)
+  return svg
+}
+
+for (const label of document.querySelectorAll('[data-icon]')) {
+  label.prepend(icon(label.dataset.icon))
+}
+
 let state
 let busy = false
 
@@ -58,7 +74,8 @@ function action(label, callback) {
   const button = document.createElement('button')
   button.type = 'button'
   button.className = 'secondary'
-  button.textContent = label
+  const names = {Editar:'edit', Excluir:'trash', Reabrir:'undo', 'Dar baixa':'check'}
+  button.append(icon(names[label]), label)
   button.onclick = () => run(callback)
   return button
 }
@@ -114,14 +131,17 @@ function render() {
   const rows = occurrences(entries,start,end).filter(row => row.date < end)
   const {income,expenses} = total(rows)
   byId('summary').replaceChildren(...[
-    ['Receitas do mês',income],['Despesas do mês',expenses],['Resultado previsto',income-expenses],
-    ['Resultado realizado',rows.filter(r=>r.paid).reduce((sum,r)=>sum+(r.entry.kind==='Receita'?r.amount:-r.amount),0)]
-  ].map(([label,amount]) => {
+    ['Receitas do mês',income,'income'],['Despesas do mês',expenses,'expense'],['Resultado previsto',income-expenses,'chart'],
+    ['Resultado realizado',rows.filter(r=>r.paid).reduce((sum,r)=>sum+(r.entry.kind==='Receita'?r.amount:-r.amount),0),'check']
+  ].map(([label,amount,name]) => {
     const metric = document.createElement('div')
     metric.className = 'metric'
     const value = document.createElement('strong')
     value.textContent = brl(amount)
-    metric.append(label,value)
+    const title = document.createElement('span')
+    title.className = 'icon-label'
+    title.append(icon(name), label)
+    metric.append(title, value)
     return metric
   }))
   const table = byId('entries')

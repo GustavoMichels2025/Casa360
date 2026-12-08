@@ -19,4 +19,15 @@
   <symbol id="edit" viewBox="0 0 24 24"><path d="m4 16-1 5 5-1L21 7l-4-4zM14 6l4 4"/></symbol>
   <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></symbol>
   <symbol id="undo" viewBox="0 0 24 24"><path d="M4 10h11a5 5 0 0 1 0 10h-3M8 6l-4 4 4 4"/></symbol>
+  <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/></symbol>
+  <symbol id="eye-off" viewBox="0 0 24 24"><path d="m3 3 18 18M10 6c7-1 12 6 12 6s-1 2-3 3M15 17c-8 3-13-5-13-5s1-2 4-4"/></symbol>
+  <symbol id="cart" viewBox="0 0 24 24"><path d="M2 4h3l3 11h10l3-8H6"/><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/></symbol>
+  <symbol id="car" viewBox="0 0 24 24"><path d="m4 10 2-5h10l4 5v7h-2M6 17H4v-7h16M9 17h6"/><circle cx="7.5" cy="17" r="1.5"/><circle cx="16.5" cy="17" r="1.5"/></symbol>
+  <symbol id="bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 10-12h-7z"/></symbol>
+  <symbol id="water" viewBox="0 0 24 24"><path d="M12 2C9 7 5 10 5 15a7 7 0 0 0 14 0c0-5-4-8-7-13Z"/></symbol>
+  <symbol id="wifi" viewBox="0 0 24 24"><path d="M3 9a14 14 0 0 1 18 0M6 12a9 9 0 0 1 12 0m-9 3a4 4 0 0 1 6 0m-3 4h.01"/></symbol>
+  <symbol id="heart" viewBox="0 0 24 24"><path d="M12 21 4 13C-1 7 6 2 12 7c6-5 13 0 8 6zM4 12h5l2-3 2 5 2-2h5"/></symbol>
+  <symbol id="food" viewBox="0 0 24 24"><path d="M4 3v5a3 3 0 0 0 6 0V3M7 3v18m12 0V3c-4 2-5 6-5 10h5"/></symbol>
+  <symbol id="bank" viewBox="0 0 24 24"><path d="m2 8 10-5 10 5v2H2zM5 10v8m5-8v8m4-8v8m5-8v8M3 18h18v3H3z"/></symbol>
+  <symbol id="more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
 </svg>

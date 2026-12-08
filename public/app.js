@@ -26,6 +26,80 @@ for (const label of document.querySelectorAll('[data-icon]')) {
 
 let state
 let busy = false
+let amountsHidden = false
+let pendingCategory = ''
+const tilePresets = [
+  ['Moradia','home','amber','Despesa'],
+  ['Cartão de crédito','card','violet','Cartão'],
+  ['Supermercado','cart','green','Despesa'],
+  ['Combustível','car','blue','Despesa'],
+  ['Energia','bolt','rose','Despesa'],
+  ['Água','water','amber','Despesa'],
+  ['Internet','wifi','violet','Despesa'],
+  ['Saúde','heart','green','Despesa'],
+  ['Receitas','wallet','blue','Receita'],
+  ['Alimentação','food','rose','Despesa'],
+  ['Empréstimos','bank','amber','Empréstimo'],
+  ['Outros','more','violet','Despesa']
+]
+const sameCategory = (a,b) => a.toLocaleLowerCase('pt-BR') === b.toLocaleLowerCase('pt-BR')
+
+function showView(view) {
+  for (const panel of document.querySelectorAll('[data-view]')) {
+    panel.hidden = !panel.dataset.view.split(' ').includes(view)
+  }
+  for (const button of byId('views').querySelectorAll('button')) {
+    if (button.dataset.viewLink === view) button.setAttribute('aria-current','page')
+    else button.removeAttribute('aria-current')
+  }
+}
+
+byId('views').onclick = event => {
+  const view = event.target.closest('[data-view-link]')?.dataset.viewLink
+  if (view) showView(view)
+}
+
+function tile(label, name, tone, callback) {
+  const button = document.createElement('button')
+  button.type = 'button'
+  const badge = document.createElement('span')
+  badge.className = 'quick-badge tone-' + tone
+  badge.append(icon(name))
+  button.append(badge, label)
+  button.onclick = callback
+  return button
+}
+
+function openQuickEntry(label, kind, category) {
+  resetEntry()
+  entry.elements.kind.value = kind
+  if (category) entry.elements.category.value = category.id
+  else if (kind === 'Despesa' && label !== 'Outros') {
+    pendingCategory = label
+    entry.elements.category.add(new Option(label, 'quick-default', false, true))
+  }
+  if (kind === 'Despesa' && label !== 'Outros') entry.elements.name.value = label
+  syncEntry()
+  byId('entry-panel').open = true
+  const field = kind === 'Cartão' ? entry.elements.card :
+    entry.elements.name.value ? entry.elements.amount : entry.elements.name
+  field.focus()
+}
+
+function renderTiles(categories) {
+  const shortcuts = tilePresets.map(([label, name, tone, kind]) => tile(label, name, tone,
+    () => openQuickEntry(label, kind, categories.find(category => sameCategory(category.name,label)))))
+  const custom = categories.filter(category => !tilePresets.some(([label]) => sameCategory(category.name,label)))
+    .map(category => tile(category.name,'tag','green',() => openQuickEntry(category.name,'Despesa',category)))
+  const addCategory = tile('Nova categoria','plus','green',() => {
+    const form = byId('category')
+    form.reset()
+    form.elements.id.value = ''
+    byId('category-panel').open = true
+    form.elements.name.focus()
+  })
+  byId('quick-actions').replaceChildren(...shortcuts,...custom,addCategory)
+}
 
 async function api(action, method = 'GET', data) {
   const response = await fetch('/.netlify/functions/api?action=' + action, {
@@ -40,9 +114,12 @@ async function run(task) {
   if (busy) return
   busy = true
   status.textContent = ''
+  delete status.dataset.success
+  byId('access-status').textContent = ''
   try { await task() } catch (error) {
     if (error.status === 401 && state) showAccess()
-    status.textContent = error.message
+    const message = state ? status : byId('access-status')
+    message.textContent = error.message
   } finally { busy = false }
 }
 
@@ -60,6 +137,9 @@ async function openWorkspace() {
   byId('access').hidden = true
   byId('workspace').hidden = false
   byId('logout').hidden = false
+  amountsHidden = false
+  resetEntry()
+  showView('home')
   render()
 }
 
@@ -105,6 +185,8 @@ function syncEntry() {
 }
 
 function resetEntry() {
+  pendingCategory = ''
+  entry.elements.category.querySelector('[value=quick-default]')?.remove()
   entry.reset()
   entry.elements.id.value = ''
   entry.elements.date.value = today()
@@ -112,6 +194,7 @@ function resetEntry() {
 }
 
 function edit(item) {
+  resetEntry()
   for (const key of ['id','name','kind','date','parts','card','category']) entry.elements[key].value = item[key]
   entry.elements.amount.value = (item.amount / 100).toFixed(2)
   syncEntry()
@@ -122,28 +205,50 @@ function edit(item) {
 const total = rows => rows.reduce((s,r) => r.entry.kind === 'Receita' ?
   {...s, income:s.income + r.amount} : {...s, expenses:s.expenses + r.amount}, {income:0,expenses:0})
 
+const toggleBalance = byId('toggle-balance')
+toggleBalance.onclick = () => {
+  amountsHidden = !amountsHidden
+  render()
+}
+
+function renderBalance(income, expenses, rows) {
+  const display = amount => amountsHidden ? '••••••' : brl(amount)
+  byId('balance-value').textContent = display(income - expenses)
+  toggleBalance.setAttribute('aria-pressed', String(amountsHidden))
+  toggleBalance.setAttribute('aria-label', amountsHidden ? 'Mostrar valores' : 'Ocultar valores')
+  toggleBalance.firstElementChild.replaceChildren(icon(amountsHidden ? 'eye-off' : 'eye'))
+  const realized = rows.filter(row => row.paid)
+    .reduce((sum,row) => sum + (row.entry.kind === 'Receita' ? row.amount : -row.amount),0)
+  const amounts = [
+    ['Receitas',income,'income','income-metric'],
+    ['Despesas',expenses,'expense','expense-metric'],
+    ['Resultado realizado',realized,'check','realized-metric']
+  ]
+  byId('summary').replaceChildren(...amounts.map(([label,amount,name,tone]) => {
+    const metric = document.createElement('div')
+    metric.className = 'metric ' + tone
+    const title = document.createElement('span')
+    title.className = 'icon-label'
+    title.append(icon(name), label)
+    const value = document.createElement('strong')
+    value.textContent = display(amount)
+    metric.append(title,value)
+    return metric
+  }))
+}
+
 function render() {
   const {entries,cards,categories} = state.data
   selectOptions(entry.elements.card,cards,'Selecione')
+  const quickSelected = entry.elements.category.value === 'quick-default'
   selectOptions(entry.elements.category,categories,'Sem categoria')
+  if (pendingCategory) entry.elements.category.add(new Option(pendingCategory,'quick-default',false,quickSelected))
   const start = month.value + '-01'
   const end = addMonths(start,1)
   const rows = occurrences(entries,start,end).filter(row => row.date < end)
   const {income,expenses} = total(rows)
-  byId('summary').replaceChildren(...[
-    ['Receitas do mês',income,'income'],['Despesas do mês',expenses,'expense'],['Resultado previsto',income-expenses,'chart'],
-    ['Resultado realizado',rows.filter(r=>r.paid).reduce((sum,r)=>sum+(r.entry.kind==='Receita'?r.amount:-r.amount),0),'check']
-  ].map(([label,amount,name]) => {
-    const metric = document.createElement('div')
-    metric.className = 'metric'
-    const value = document.createElement('strong')
-    value.textContent = brl(amount)
-    const title = document.createElement('span')
-    title.className = 'icon-label'
-    title.append(icon(name), label)
-    metric.append(title, value)
-    return metric
-  }))
+  renderBalance(income, expenses, rows)
+  renderTiles(categories)
   const table = byId('entries')
   table.replaceChildren()
   if (!rows.length) appendRow(table,'','Nenhum lançamento neste mês.','','','')
@@ -225,6 +330,13 @@ entry.onsubmit = event => {
   event.preventDefault()
   run(async ()=>{
     const values = Object.fromEntries(new FormData(entry))
+    let categories = state.data.categories
+    if (values.category === 'quick-default') {
+      const existingCategory = categories.find(category => sameCategory(category.name,pendingCategory))
+      const category = existingCategory || {id:crypto.randomUUID(),name:pendingCategory}
+      if (!existingCategory) categories = [...categories,category]
+      values.category = category.id
+    }
     const previous = state.data.entries.find(e=>e.id===values.id)
     const parts = ['Receita','Despesa'].includes(values.kind) ? 1 : Number(values.parts)
     const candidate = {...values,id:values.id || crypto.randomUUID(),name:values.name.trim(),parts,
@@ -232,8 +344,12 @@ entry.onsubmit = event => {
       paid:previous?.paid.filter(p=>p<parts) || []}
     if (previous?.paid.length && ['kind','date','parts','amount','card'].some(key=>previous[key]!==candidate[key]))
       throw new Error('Reabra as parcelas baixadas antes de alterar tipo, vencimento, valor, cartão ou quantidade.')
-    await save({...state.data,entries:previous ? state.data.entries.map(e=>e.id===candidate.id?candidate:e) : [...state.data.entries,candidate]})
+    await save({...state.data,categories,entries:previous ? state.data.entries.map(e=>e.id===candidate.id?candidate:e) : [...state.data.entries,candidate]})
     resetEntry()
+    byId('entry-panel').open = false
+    status.dataset.success = ''
+    status.textContent = 'Lançamento salvo com sucesso.'
+    status.scrollIntoView({block:'nearest'})
   })
 }
 for (const [type,key] of [['category','categories'],['card','cards']]) {

@@ -7,7 +7,7 @@
 <script type="module" src="/app.js"></script>
 <header><div class="brand"><span class="icon-label" data-icon="home">Casa<span>360</span></span></div><span id="identity"></span><button id="logout" hidden><span class="icon-label" data-icon="logout">Sair</span></button></header>
 <main>
-  <p id="status" role="status" aria-live="polite"></p>
+  <p id="access-status" role="status" aria-live="polite"></p>
   <section id="access" class="panel auth" hidden>
     <h1>Suas finanças em dia</h1>
     <form id="auth"><label>E-mail<input type="email" name="email" autocomplete="username" maxlength="254" required></label>
@@ -17,11 +17,23 @@
     </form>
   </section>
   <div id="workspace" hidden>
-    <div class="intro"><div><h1><span class="icon-label" data-icon="wallet">Visão financeira</span></h1><p>Organize receitas, despesas e compromissos da sua casa.</p></div>
+    <div class="intro"><h1>Visão financeira</h1>
       <label><span class="icon-label" data-icon="calendar">Mês de referência</span><input id="month" type="month" min="2000-01" max="2099-12"></label>
     </div>
-    <div id="summary" class="summary"></div>
-    <details class="panel editor"><summary><span class="icon-label" data-icon="plus">Novo lançamento ou edição</span></summary>
+    <section class="balance" aria-label="Resumo mensal">
+      <div class="balance-top"><div><span>Saldo previsto</span><strong id="balance-value"></strong></div>
+        <button id="toggle-balance" class="icon-button" type="button" aria-label="Ocultar valores" aria-pressed="false"><span data-icon="eye" aria-hidden="true"></span></button></div>
+      <div id="summary" class="summary"></div>
+    </section>
+    <nav id="views" class="dashboard-nav" aria-label="Áreas do Casa360">
+      <button type="button" data-view-link="home" aria-current="page"><span class="icon-label" data-icon="home">Início</span></button>
+      <button type="button" data-view-link="cards"><span class="icon-label" data-icon="card">Cartões</span></button>
+      <button type="button" data-view-link="history"><span class="icon-label" data-icon="list">Histórico</span></button>
+      <button type="button" data-view-link="forecast"><span class="icon-label" data-icon="chart">Projeção</span></button>
+    </nav>
+    <p id="status" role="status" aria-live="polite"></p>
+    <section class="quick-section" data-view="home"><h2>Lançamentos rápidos</h2><div id="quick-actions" class="quick-grid"></div></section>
+    <details id="entry-panel" class="panel editor" data-view="home history"><summary><span class="icon-label" data-icon="plus">Novo lançamento ou edição</span></summary>
       <form id="entry" class="grid">
         <input name="id" type="hidden">
         <label>Descrição<input name="name" maxlength="120" required></label>
@@ -34,14 +46,14 @@
         <div class="actions"><button><span class="icon-label" data-icon="check">Salvar lançamento</span></button><button id="cancel" type="button" class="secondary"><span class="icon-label" data-icon="undo">Limpar</span></button></div>
       </form>
     </details>
-    <section class="panel"><h2><span class="icon-label" data-icon="list">Lançamentos do mês</span></h2><div class="scroll"><table><thead><tr><th>Vencimento</th><th>Descrição</th><th>Valor</th><th>Situação</th><th>Ações</th></tr></thead><tbody id="entries"></tbody></table></div></section>
-    <details class="panel editor"><summary><span class="icon-label" data-icon="list">Todos os lançamentos cadastrados</span></summary><ul id="allEntries"></ul></details>
-    <section class="panel"><h2><span class="icon-label" data-icon="chart">Projeção de 12 meses</span></h2><div class="scroll"><table><thead><tr><th>Mês</th><th>Receitas</th><th>Despesas</th><th>Resultado mensal</th><th>Acumulado no período</th></tr></thead><tbody id="forecast"></tbody></table></div></section>
+    <section class="panel report-panel" data-view="history" hidden><h2><span class="icon-label" data-icon="list">Lançamentos do mês</span></h2><div class="scroll"><table><thead><tr><th>Vencimento</th><th>Descrição</th><th>Valor</th><th>Situação</th><th>Ações</th></tr></thead><tbody id="entries"></tbody></table></div></section>
+    <details class="panel editor" data-view="history" hidden><summary><span class="icon-label" data-icon="list">Todos os lançamentos cadastrados</span></summary><ul id="allEntries"></ul></details>
+    <section class="panel report-panel" data-view="forecast" hidden><h2><span class="icon-label" data-icon="chart">Projeção de 12 meses</span></h2><div class="scroll"><table><thead><tr><th>Mês</th><th>Receitas</th><th>Despesas</th><th>Resultado mensal</th><th>Acumulado no período</th></tr></thead><tbody id="forecast"></tbody></table></div></section>
     <div class="settings">
-      <section class="panel editor"><h2><span class="icon-label" data-icon="card">Cartões</span></h2><form id="card"><input name="id" type="hidden"><label>Nome<input name="name" maxlength="60" required></label><label>Limite (R$)<input name="limit" type="number" min="0" max="10000000" step=".01" required></label><button><span class="icon-label" data-icon="check">Salvar cartão</span></button></form><ul id="cards"></ul></section>
-      <section class="panel editor"><h2><span class="icon-label" data-icon="tag">Categorias</span></h2><form id="category"><input name="id" type="hidden"><label>Nome<input name="name" maxlength="60" required></label><button><span class="icon-label" data-icon="check">Salvar categoria</span></button></form><ul id="categories"></ul></section>
+      <section class="panel editor" data-view="cards" hidden><h2><span class="icon-label" data-icon="card">Cartões</span></h2><form id="card"><input name="id" type="hidden"><label>Nome<input name="name" maxlength="60" required></label><label>Limite (R$)<input name="limit" type="number" min="0" max="10000000" step=".01" required></label><button><span class="icon-label" data-icon="check">Salvar cartão</span></button></form><ul id="cards"></ul></section>
+      <details id="category-panel" class="panel editor" data-view="home"><summary><span class="icon-label" data-icon="tag">Categorias</span></summary><form id="category"><input name="id" type="hidden"><label>Nome<input name="name" maxlength="60" required></label><button><span class="icon-label" data-icon="check">Salvar categoria</span></button></form><ul id="categories"></ul></details>
     </div>
-    <section class="panel editor"><h2><span class="icon-label" data-icon="backup">Relatórios e backup</span></h2><div class="actions"><button id="print"><span class="icon-label" data-icon="printer">Imprimir / salvar PDF</span></button><button id="backup" class="secondary"><span class="icon-label" data-icon="download">Baixar backup JSON</span></button><label><span class="icon-label" data-icon="upload">Restaurar backup JSON</span><input type="file" id="restore" accept=".json,application/json"></label></div></section>
+    <section class="panel editor" data-view="history" hidden><h2><span class="icon-label" data-icon="backup">Relatórios e backup</span></h2><div class="actions"><button id="print"><span class="icon-label" data-icon="printer">Imprimir / salvar PDF</span></button><button id="backup" class="secondary"><span class="icon-label" data-icon="download">Baixar backup JSON</span></button><label><span class="icon-label" data-icon="upload">Restaurar backup JSON</span><input type="file" id="restore" accept=".json,application/json"></label></div></section>
   </div>
 </main>
 </html>

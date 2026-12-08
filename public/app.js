@@ -34,6 +34,7 @@ let state
 let busy = false
 let amountsHidden = false
 let pendingCategory = ''
+let paymentChosen = false
 let dueDate
 let shortcutDraft
 const tilePresets = [
@@ -321,12 +322,24 @@ function syncEntry() {
   const kind = entry.elements.kind.value
   byId('cardLabel').hidden = kind !== 'Cartão'
   entry.elements.card.required = kind === 'Cartão'
-  byId('partsLabel').hidden = kind === 'Receita' || kind === 'Despesa'
+  const single = kind === 'Receita' || kind === 'Despesa'
+  byId('partsLabel').hidden = single
+  const editing = Boolean(entry.elements.id.value)
+  const checkbox = entry.elements.paidAtEntry
+  byId('paidAtEntryLabel').hidden = editing
+  checkbox.disabled = editing
+  byId('paidAtEntryText').textContent = !single && Number(entry.elements.parts.value) > 1 ?
+    'Primeiro vencimento já baixado' : 'Já baixado'
+  if (!editing && !paymentChosen) {
+    const due = entry.elements.date.value
+    checkbox.checked = kind !== 'Receita' && Boolean(due) && due <= today()
+  }
   byId('amountLabel').firstChild.textContent = kind === 'Recorrente' ? 'Valor mensal (R$)' : 'Valor total (R$)'
 }
 
 function resetEntry() {
   pendingCategory = ''
+  paymentChosen = false
   entry.elements.category.querySelector('[value=quick-default]')?.remove()
   entry.reset()
   entry.elements.id.value = ''
@@ -465,6 +478,9 @@ function renderCards(items, label) {
 
 entry.elements.kind.replaceChildren(...kinds.map(kind=>new Option(kind,kind)))
 entry.elements.kind.onchange = syncEntry
+entry.elements.date.oninput = syncEntry
+entry.elements.parts.oninput = syncEntry
+entry.elements.paidAtEntry.onchange = () => { paymentChosen = true }
 byId('cancel').onclick = resetEntry
 month.value = today().slice(0,7)
 month.onchange = () => { if (month.validity.valid && month.value) render() }
@@ -482,7 +498,8 @@ byId('logout').onclick = ()=>run(async ()=>{await api('logout','POST'); showAcce
 entry.onsubmit = event => {
   event.preventDefault()
   run(async ()=>{
-    const values = Object.fromEntries(new FormData(entry))
+    syncEntry()
+    const {paidAtEntry,...values} = Object.fromEntries(new FormData(entry))
     let categories = state.data.categories
     if (values.category === 'quick-default') {
       const existingCategory = categories.find(category => sameCategory(category.name,pendingCategory))
@@ -494,7 +511,7 @@ entry.onsubmit = event => {
     const parts = ['Receita','Despesa'].includes(values.kind) ? 1 : Number(values.parts)
     const candidate = {...values,id:values.id || crypto.randomUUID(),name:values.name.trim(),parts,
       amount:cents(values.amount),card:values.kind==='Cartão'?values.card:'',
-      paid:previous?.paid.filter(p=>p<parts) || []}
+      paid:previous ? previous.paid.filter(p=>p<parts) : paidAtEntry === 'on' ? [0] : []}
     if (previous?.excluded) candidate.excluded = previous.excluded.filter(part => part < parts)
     if (previous?.paid.length && ['kind','date','parts','amount','card'].some(key=>previous[key]!==candidate[key]))
       throw new Error('Reabra as parcelas baixadas antes de alterar tipo, vencimento, valor, cartão ou quantidade.')

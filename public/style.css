@@ -161,3 +161,12 @@ th,td{border-color:#383f3b}
 .dialog-status { color: #ffc6ae; margin-top: .6rem; }
 .dialog-status:empty { display: none; }
 @media print { .due-panel { display:none!important; } }
+
+.entry-payment {
+  display: flex;
+  align-items: center;
+  align-self: end;
+  gap: .5rem;
+  min-height: 44px;
+}
+.entry-payment input { width: 1.2rem; height: 1.2rem; accent-color: #77d6a5; }

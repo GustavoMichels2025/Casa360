@@ -10,10 +10,12 @@
   <p id="access-status" role="status" aria-live="polite"></p>
   <section id="access" class="panel auth" hidden>
     <h1>Suas finanças em dia</h1>
-    <form id="auth"><label>E-mail<input type="email" name="email" autocomplete="username" maxlength="254" required></label>
+    <form id="auth">
+      <label id="signup-name" hidden>Nome (opcional)<input name="name" autocomplete="name" maxlength="100" disabled></label>
+      <label>E-mail<input type="email" name="email" autocomplete="username" maxlength="254" required></label>
       <label>Senha<input type="password" name="password" autocomplete="current-password" minlength="12" maxlength="128" required></label>
-      <button type="submit" value="login"><span class="icon-label" data-icon="login">Entrar</span></button>
-      <button type="submit" value="register" class="secondary"><span class="icon-label" data-icon="plus">Criar conta</span></button>
+      <button id="auth-submit" type="submit"><span class="icon-label" data-icon="login"><span id="auth-submit-label">Entrar</span></span></button>
+      <button id="auth-mode" type="button" class="secondary"><span class="icon-label" data-icon="plus"><span id="auth-mode-label">Criar conta</span></span></button>
     </form>
   </section>
   <div id="workspace" hidden>
@@ -44,6 +46,21 @@
         <div><dt>Últimos 7 dias</dt><dd id="registrations-week"></dd></div>
       </dl>
       <p id="registrations-updated" class="registrations-updated" role="status"></p>
+      <div id="registration-contacts" hidden>
+        <h3>Contatos cadastrados</h3>
+        <div class="scroll">
+          <table aria-label="Contatos cadastrados">
+            <thead><tr><th scope="col">Nome</th><th scope="col">E-mail</th><th scope="col">Cadastro</th></tr></thead>
+            <tbody id="registration-contact-rows"></tbody>
+          </table>
+        </div>
+        <p id="registration-contact-empty" hidden>Nenhum contato cadastrado.</p>
+        <div id="registration-pages" class="actions" hidden>
+          <button id="registration-previous" type="button" class="secondary">Anterior</button>
+          <span id="registration-page"></span>
+          <button id="registration-next" type="button" class="secondary">Próxima</button>
+        </div>
+      </div>
     </section>
     <section class="panel due-panel" data-view="home">
       <h2><span class="icon-label" data-icon="calendar">Vencimentos em até 3 dias</span></h2>

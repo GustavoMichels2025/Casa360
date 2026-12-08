@@ -37,6 +37,8 @@ let pendingCategory = ''
 let paymentChosen = false
 let dueDate
 let shortcutDraft
+let registrationPage = 1
+let registering = false
 const tilePresets = [
   ['Moradia','home','amber','Despesa'],
   ['Cartão de crédito','card','violet','Cartão'],
@@ -78,24 +80,39 @@ const registrationDate = new Intl.DateTimeFormat('pt-BR', {
   dateStyle:'short', timeStyle:'short', timeZone:'America/Sao_Paulo'
 })
 
-function refreshRegistrations() {
+function refreshRegistrations(page = 1) {
   if (!state?.canViewRegistrations) return
   run(async () => {
     const button = byId('refresh-registrations')
     button.disabled = true
     try {
-      const summary = await api('registration-summary')
+      const summary = await api('registration-summary&page=' + page)
       for (const key of ['total','today','week']) {
         byId('registrations-' + key).textContent = registrationNumber.format(summary[key])
       }
       byId('registration-metrics').hidden = false
+      const rows = byId('registration-contact-rows')
+      rows.replaceChildren()
+      for (const contact of summary.contacts) {
+        appendRow(rows,contact.name || 'Não informado',contact.email,registrationDate.format(new Date(contact.created_at)))
+      }
+      byId('registration-contact-empty').hidden = summary.contacts.length > 0
+      byId('registration-contacts').hidden = false
+      registrationPage = summary.page
+      const pageCount = Math.max(1,Math.ceil(summary.total / summary.pageSize))
+      byId('registration-page').textContent = registrationPage + ' de ' + pageCount
+      byId('registration-pages').hidden = pageCount === 1
+      byId('registration-previous').disabled = registrationPage === 1
+      byId('registration-next').disabled = registrationPage === pageCount
       byId('registrations-updated').textContent = 'Atualizado em ' + registrationDate.format(new Date())
     } finally {
       button.disabled = false
     }
   })
 }
-byId('refresh-registrations').onclick = refreshRegistrations
+byId('refresh-registrations').onclick = () => refreshRegistrations()
+byId('registration-previous').onclick = () => refreshRegistrations(registrationPage - 1)
+byId('registration-next').onclick = () => refreshRegistrations(registrationPage + 1)
 
 function tile(label, name, tone, callback) {
   const button = document.createElement('button')
@@ -296,6 +313,9 @@ function showAccess() {
   state = undefined
   byId('registrations-nav').hidden = true
   byId('registration-metrics').hidden = true
+  byId('registration-contacts').hidden = true
+  byId('registration-contact-rows').replaceChildren()
+  registrationPage = 1
   byId('registrations-updated').textContent = ''
   for (const key of ['total','today','week']) byId('registrations-' + key).textContent = ''
   if (categoryDialog.open) categoryDialog.close()
@@ -519,12 +539,28 @@ byId('cancel').onclick = resetEntry
 month.value = today().slice(0,7)
 month.onchange = () => { if (month.validity.valid && month.value) render() }
 resetEntry()
-byId('auth').onsubmit = event => {
+const authForm = byId('auth')
+function setRegistrationMode(enabled) {
+  registering = enabled
+  byId('signup-name').hidden = !enabled
+  authForm.elements.name.disabled = !enabled
+  authForm.elements.password.autocomplete = enabled ? 'new-password' : 'current-password'
+  byId('auth-submit-label').textContent = enabled ? 'Criar conta' : 'Entrar'
+  byId('auth-mode-label').textContent = enabled ? 'Voltar para entrar' : 'Criar conta'
+}
+byId('auth-mode').onclick = () => {
+  if (busy) return
+  setRegistrationMode(!registering)
+  byId('access-status').textContent = ''
+  const field = registering ? authForm.elements.name : authForm.elements.email
+  field.focus()
+}
+authForm.onsubmit = event => {
   event.preventDefault()
-  const form = event.currentTarget
   run(async ()=>{
-    await api(event.submitter?.value || 'login','POST',Object.fromEntries(new FormData(form)))
-    form.reset()
+    await api(registering ? 'register' : 'login','POST',Object.fromEntries(new FormData(authForm)))
+    authForm.reset()
+    setRegistrationMode(false)
     await openWorkspace()
   })
 }

@@ -44,10 +44,14 @@ export default async function handler(request, context) {
 
       let account
       if (action === 'register') {
+        const name = body?.name
+        if (name !== undefined && (typeof name !== 'string' || name.trim().length > 100))
+          return json({ error: 'Informe um nome de até 100 caracteres.' }, 400)
+        const displayName = name?.trim() || null
         const salt = randomBytes(16).toString('hex')
         const hash = await derive(password, salt, 64)
-        ;[account] = await sql`INSERT INTO casa360.accounts(email,password_hash)
-          VALUES (${email}, ${salt + ':' + hash.toString('hex')})
+        ;[account] = await sql`INSERT INTO casa360.accounts(email,password_hash,display_name)
+          VALUES (${email}, ${salt + ':' + hash.toString('hex')}, ${displayName})
           ON CONFLICT (email) DO NOTHING RETURNING id`
         if (!account) return json({ error: 'Cadastro indisponível. Se já tiver conta, entre.' }, 409)
       } else {
@@ -87,7 +91,14 @@ export default async function handler(request, context) {
         count(*) FILTER (WHERE created_at >= (day::timestamp AT TIME ZONE 'America/Sao_Paulo'))::int AS today,
         count(*) FILTER (WHERE created_at >= ((day - 6)::timestamp AT TIME ZONE 'America/Sao_Paulo'))::int AS week
       FROM casa360.accounts CROSS JOIN local_day`
-      return json(summary)
+      const page = Number(new URL(request.url).searchParams.get('page') ?? 1)
+      const pageSize = 50
+      if (!Number.isSafeInteger(page) || page < 1 || page > Math.max(1,Math.ceil(summary.total / pageSize)))
+        return json({ error: 'Página de cadastros inválida.' }, 400)
+      const contacts = await sql`SELECT display_name AS name, email, created_at
+        FROM casa360.accounts ORDER BY created_at DESC, id DESC
+        LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`
+      return json({ ...summary, contacts, page, pageSize })
     }
     const setOwner = sql`SELECT set_config('casa360.owner', ${session.owner}, true)`
     if (method === 'GET') {

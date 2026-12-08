@@ -181,3 +181,8 @@ th,td{border-color:#383f3b}
   .dashboard-nav:has(#registrations-nav:not([hidden])) button { font-size: .72rem; }
 }
 @media print { .registration-panel { display: none!important; } }
+
+#registration-contacts { margin-top: 1rem; }
+#registration-contacts h3 { font-size: 1rem; margin: 0 0 .5rem; }
+#registration-contacts td { overflow-wrap: anywhere; }
+#registration-pages { margin-top: .7rem; }

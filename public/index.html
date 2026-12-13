@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Casa360 · Finanças pessoais</title>
 <link rel="stylesheet" href="/style.css?v=pdfmenu1">
-<script type="module" src="/app.js?v=pdfmenu2"></script>
+<script type="module" src="/app.js?v=senha1"></script>
 <header><div class="brand"><span class="icon-label" data-icon="home">Casa<span>360</span></span></div><span id="identity"></span><button id="logout" hidden><span class="icon-label" data-icon="logout">Sair</span></button></header>
 <main>
   <p id="access-status" role="status" aria-live="polite"></p>
@@ -15,6 +15,18 @@
       <label>Senha<input type="password" name="password" autocomplete="current-password" minlength="12" maxlength="128" required></label>
       <button type="submit" value="login"><span class="icon-label" data-icon="login">Entrar</span></button>
       <button type="submit" value="register" class="secondary"><span class="icon-label" data-icon="plus">Criar conta</span></button>
+      <button id="forgot-password" type="button" class="secondary">Esqueci minha senha</button>
+    </form>
+    <form id="request-reset" hidden>
+      <label>E-mail cadastrado<input type="email" name="email" autocomplete="email" maxlength="254" required></label>
+      <button type="submit">Enviar link de recuperação</button>
+      <button type="button" class="secondary" data-back-to-login>Voltar ao login</button>
+    </form>
+    <form id="reset-password" hidden>
+      <label>Nova senha<input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+      <label>Confirme a nova senha<input type="password" name="confirmation" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+      <button type="submit">Salvar nova senha</button>
+      <button type="button" class="secondary" data-back-to-login>Voltar ao login</button>
     </form>
   </section>
   <div id="workspace" hidden>

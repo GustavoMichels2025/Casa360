@@ -2,6 +2,7 @@ import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
 import { neon } from '@neondatabase/serverless'
 import { validate } from '../../public/model.js'
+import { recoveryEmailConfigured, sendRecoveryEmail } from '../lib/password-recovery.mjs'
 import { financialReport } from '../lib/financial-report.mjs'
 
 const derive = promisify(scrypt)
@@ -28,6 +29,49 @@ export default async function handler(request, context) {
       const raw = await request.text()
       if (Buffer.byteLength(raw) > 750000) return json({ error: 'Arquivo muito grande.' }, 413)
       try { body = JSON.parse(raw) } catch { return json({ error: 'JSON inválido.' }, 400) }
+    }
+
+    if (method === 'POST' && ['forgot-password','reset-password'].includes(action)) {
+      const slot = Math.floor(Date.now() / 900000)
+      const bucket = digest(action + ':' + (context.ip || 'unknown'))
+      const [limit] = await sql`INSERT INTO casa360.attempts VALUES (${bucket}, ${slot}, 1)
+        ON CONFLICT (bucket) DO UPDATE SET slot = excluded.slot, count =
+        CASE WHEN attempts.slot = excluded.slot THEN least(attempts.count + 1, 1000) ELSE 1 END RETURNING count`
+      if (limit.count > 10) return json({error:'Muitas tentativas. Aguarde 15 minutos.'},429)
+
+      if (action === 'forgot-password') {
+        if (!recoveryEmailConfigured())
+          return json({error:'O envio de e-mails de recuperação está indisponível.'},503)
+        const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : ''
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)
+          return json({error:'Informe um e-mail válido.'},400)
+        const resetToken = randomBytes(32).toString('hex')
+        const [pending] = await sql`INSERT INTO casa360.password_resets(account_id, token_hash, expires_at)
+          SELECT id, ${digest(resetToken)}, now() + interval '20 minutes' FROM casa360.accounts WHERE email = ${email}
+          ON CONFLICT (account_id) DO UPDATE SET token_hash = excluded.token_hash,
+            requested_at = now(), expires_at = excluded.expires_at
+          WHERE password_resets.requested_at <= now() - interval '2 minutes'
+          RETURNING account_id`
+        if (pending) {
+          const sending = sendRecoveryEmail(email, resetToken)
+          if (typeof context.waitUntil === 'function') context.waitUntil(sending)
+          else await sending
+        }
+        return json({})
+      }
+
+      const resetToken = body?.token
+      const password = body?.password
+      if (typeof resetToken !== 'string' || !/^[a-f0-9]{64}$/.test(resetToken))
+        return json({error:'Link inválido ou vencido. Solicite um novo.'},400)
+      if (typeof password !== 'string' || password.length < 12 || password.length > 128)
+        return json({error:'Use uma senha de 12 a 128 caracteres.'},400)
+      const salt = randomBytes(16).toString('hex')
+      const hash = await derive(password,salt,64)
+      const [reset] = await sql`SELECT casa360.complete_password_reset(
+        ${digest(resetToken)}, ${salt + ':' + hash.toString('hex')}) AS changed`
+      if (!reset?.changed) return json({error:'Link inválido ou vencido. Solicite um novo.'},400)
+      return json({},200,{'Set-Cookie': `__Host-casa360=; Max-Age=0; ${cookie}`})
     }
 
     if (method === 'POST' && ['register', 'login'].includes(action)) {

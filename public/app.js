@@ -727,12 +727,70 @@ byId('restore').onchange = event => {
     if (confirm('Substituir todos os dados financeiros desta conta pelo backup?')) await save(backup.data)
   })
 }
-run(async ()=>{
-  try { await openWorkspace() } catch (error) {
-    showAccess()
-    if (error.status!==401) throw error
+let recoveryToken = new URLSearchParams(window.location.hash.slice(1)).get('redefinir')
+const recoveryForm = byId('request-reset')
+const resetForm = byId('reset-password')
+
+function accessMode(mode) {
+  authForm.hidden = mode !== 'login'
+  recoveryForm.hidden = mode !== 'request'
+  resetForm.hidden = mode !== 'reset'
+  byId('access-status').textContent = ''
+}
+
+byId('forgot-password').onclick = () => {
+  recoveryForm.elements.email.value = authForm.elements.email.value
+  accessMode('request')
+  recoveryForm.elements.email.focus()
+}
+document.querySelectorAll('[data-back-to-login]').forEach(button => {
+  button.onclick = () => {
+    recoveryToken = null
+    resetForm.reset()
+    accessMode('login')
+    authForm.elements.email.focus()
   }
-}).then(refreshVisibleRegistrations)
+})
+recoveryForm.onsubmit = event => {
+  event.preventDefault()
+  run(async () => {
+    await api('forgot-password','POST',{email:recoveryForm.elements.email.value})
+    byId('access-status').textContent = 'Se o endereço estiver cadastrado, você receberá um link por e-mail.'
+  })
+}
+resetForm.onsubmit = event => {
+  event.preventDefault()
+  run(async () => {
+    const {password,confirmation} = Object.fromEntries(new FormData(resetForm))
+    if (password !== confirmation) throw new Error('As senhas precisam ser iguais.')
+    await api('reset-password','POST',{token:recoveryToken,password})
+    recoveryToken = null
+    resetForm.reset()
+    accessMode('login')
+    byId('access-status').textContent = 'Senha atualizada. Entre com a nova senha.'
+    authForm.elements.email.focus()
+  })
+}
+
+if (recoveryToken !== null) {
+  window.history.replaceState(null,'',window.location.pathname + window.location.search)
+  showAccess()
+  if (/^[a-f0-9]{64}$/.test(recoveryToken)) {
+    accessMode('reset')
+    resetForm.elements.password.focus()
+  } else {
+    recoveryToken = null
+    accessMode('request')
+    byId('access-status').textContent = 'Link inválido. Solicite um novo.'
+  }
+} else {
+  run(async ()=>{
+    try { await openWorkspace() } catch (error) {
+      showAccess()
+      if (error.status!==401) throw error
+    }
+  }).then(refreshVisibleRegistrations)
+}
 
 month.addEventListener('change', () => {
   if (month.validity.valid && month.value) byId('report-month').value = month.value
